@@ -25,7 +25,7 @@ The agent never knows where the tool or the other agent runs: it only knows the 
 
 All commands run from the repository root. The kubectl context and minikube profile are both `llm-gateway`.
 
-**Tested environment:** minikube v1.37.0, profile **`llm-gateway`**: 3 nodes (`llm-gateway`, `llm-gateway-m02`, `llm-gateway-m03`), Docker driver, Kubernetes v1.34.0, on a Windows host. The UI deployment in [Deploying the UI](#deploying-the-ui-step-by-step) was run and verified on this cluster.
+**Tested environment:** minikube v1.37.0, profile **`llm-gateway`**: 3 nodes (`llm-gateway`, `llm-gateway-m02`, `llm-gateway-m03`), Docker driver, Kubernetes v1.34.0, Helm v3.18, agentgateway v1.8.1, on a Windows host. Every step-by-step section below was run on this cluster. The full path (UI → agent → agentgateway → travel-agent over A2A → agentgateway → mcp-tool over MCP) answered a real question with `gpt-6-luna`.
 
 ### 1. Install agentgateway (once)
 
@@ -51,7 +51,7 @@ kubectl apply -f agentgateway/gateway.yaml
 
 ### 2. Install each component
 
-Each component is one image build (straight into minikube, no registry) and one `kubectl apply`. The MCP tool needs step 1 first. Otherwise the order doesn't matter: the UI simply shows a component as unreachable until it's up.
+Each component is one image build (straight into minikube, no registry) and one `kubectl apply`. The agent and travel-agent also need an OpenAI key Secret in their own namespace. The MCP tool and travel-agent need step 1 first, because they register routes with the gateway. Otherwise the order doesn't matter: the UI simply shows a component as unreachable until it's up.
 
 > **Always build with `--all`.** The `llm-gateway` cluster has three nodes (`llm-gateway`, `llm-gateway-m02`, `llm-gateway-m03`). Without `--all`, `minikube image build` puts the image on only one node, and a pod scheduled on another node can't start. The manifests use `imagePullPolicy: Never`, so a missing image shows up as `ErrImageNeverPull` instead of a failed pull from Docker Hub. Check which nodes have an image with `kubectl get nodes` and `minikube -p llm-gateway ssh -n <node> -- docker images <image>`.
 
@@ -74,7 +74,7 @@ Each component also has a step-by-step section with checks:
 
 The MCP tool (folder [mcp-tool/](mcp-tool/), namespace `mcp-tool`, image `mcp-tool:0.1.0`) is reached only through agentgateway, so the gateway goes in first. Part A installs agentgateway once per cluster; Part B installs the tool and its route.
 
-> **Environment:** written for minikube profile **`llm-gateway`** (minikube v1.37.0, 3 nodes, Docker driver, Kubernetes v1.34.0), with Helm v3.18 and agentgateway v1.8.1.
+> **Tested on minikube, profile `llm-gateway`** (minikube v1.37.0, 3 nodes, Docker driver, Kubernetes v1.34.0, agentgateway v1.8.1, Helm v3.18). The route reached `Accepted` and `ResolvedRefs`, and `/tools` through the gateway listed all three tools.
 
 ### Before you start
 
@@ -194,7 +194,7 @@ Under `Status > Parents`, the conditions `Accepted` and `ResolvedRefs` should bo
 
 ### Part B, step 10: Call the tool through the gateway
 
-From the agent's pod, list the tools (this goes agent → agentgateway → mcp-tool):
+This uses the agent's pod, so it needs the agent installed. If it isn't yet, come back after [Deploying the agent](#deploying-the-agent-step-by-step). List the tools (this goes agent → agentgateway → mcp-tool):
 
 ```powershell
 kubectl -n agent exec deploy/agent -- python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8080/tools').read().decode())"
@@ -250,9 +250,9 @@ helm uninstall agentgateway agentgateway-crds -n agentgateway-system
 
 ## Deploying the agent (step by step)
 
-The agent is a separate component (folder [agent/](agent/), namespace `agent`, image `agent:0.3.0`). It can be installed before or after the other components. It sends all MCP traffic to agentgateway (`MCP_URL` in [agent/k8s/10-agent.yaml](agent/k8s/10-agent.yaml)) and calls the OpenAI Responses API for `/ask`, with model `gpt-6-luna` by default (`OPENAI_MODEL`).
+The agent is a separate component (folder [agent/](agent/), namespace `agent`, image `agent:0.3.0`). It can be installed before or after the other components. It sends all MCP traffic to agentgateway (`MCP_URL` in [agent/k8s/10-agent.yaml](agent/k8s/10-agent.yaml)) and calls the OpenAI Responses API for `/ask`, with model `gpt-6-luna` by default (`OPENAI_MODEL`). It can also delegate travel questions to travel-agent over A2A, again through agentgateway (`TRAVEL_AGENT_URL`); see [Adding travel-agent](#adding-travel-agent-agent-to-agent-a2a-through-agentgateway-step-by-step).
 
-> **Environment:** written for minikube profile **`llm-gateway`** (minikube v1.37.0, 3 nodes, Docker driver, Kubernetes v1.34.0). Pods in this cluster can reach `api.openai.com`, which `/ask` needs.
+> **Tested on minikube, profile `llm-gateway`** (minikube v1.37.0, 3 nodes, Docker driver, Kubernetes v1.34.0, agentgateway v1.8.1). The pod reached `1/1 Running` with `llm_configured: true`. Pods in this cluster can reach `api.openai.com`, which `/ask` needs.
 
 ### Before you start
 
@@ -343,7 +343,7 @@ kubectl -n agent exec deploy/agent -- python -c "import urllib.request as u; pri
 This prints the agent's settings, for example:
 
 ```json
-{"status":"ok","mcp_url":"http://agentgateway-proxy.agentgateway-system.svc.cluster.local/mcp","provider":"openai","model":"gpt-6-luna","llm_configured":true}
+{"status":"ok","mcp_url":"http://agentgateway-proxy.agentgateway-system.svc.cluster.local/mcp","provider":"openai","model":"gpt-6-luna","llm_configured":true,"travel_agent_url":"http://agentgateway-proxy.agentgateway-system.svc.cluster.local/a2a/travel"}
 ```
 
 `llm_configured` is `true` once step 4 is done. It only checks that a key is present, not that it's valid.
@@ -365,6 +365,7 @@ It prints the same JSON as step 7. In the browser, the **agent** pill turns gree
 | `/healthz` | works | works |
 | `/tools`, `/call` (UI's "Tools via agentgateway") | 502: `agentgateway-proxy` doesn't exist yet | works |
 | `/ask` (UI's "Ask the agent") | 502: it lists tools through the gateway before calling the model | works, with a valid key |
+| `ask_travel_agent` inside `/ask` | not reached | the model is told travel-agent is unreachable until you [add travel-agent](#adding-travel-agent-agent-to-agent-a2a-through-agentgateway-step-by-step) |
 
 ### Agent troubleshooting
 
@@ -532,7 +533,7 @@ agent --A2A--> agentgateway /a2a/travel --> travel-agent --MCP--> agentgateway /
 - **The first agent** (`agent:0.3.0`) gets one extra tool, `ask_travel_agent`. When the model calls it, the agent reads the Agent Card from `TRAVEL_AGENT_URL` (the gateway route) and sends an A2A `SendMessage` there. It never uses the `travel-agent` Service address.
 - **The UI** (`agent-ui:0.2.0`) marks delegated calls as `(A2A → travel-agent via agentgateway)` and has a **Trip** example.
 
-> **Environment:** written for minikube profile **`llm-gateway`** (minikube v1.37.0, 3 nodes, Docker driver, Kubernetes v1.34.0) with agentgateway v1.8.1. The A2A path (Agent Card rewrite, `SendMessage` and `message/send` through the gateway, delegation from the first agent) was checked against an agentgateway v1.8.1 proxy running locally in Docker.
+> **Tested on minikube, profile `llm-gateway`** (minikube v1.37.0, 3 nodes, Docker driver, Kubernetes v1.34.0, agentgateway v1.8.1). The route reached `Accepted` and `ResolvedRefs`. The Agent Card read through the gateway advertised the gateway's address. A travel question was delegated with `SendMessage` (logged by the gateway as `protocol=a2a`), and travel-agent called `get_weather` and `get_current_time` through the gateway.
 
 ### Before you start
 
@@ -698,20 +699,38 @@ kubectl -n agentgateway-system logs deploy/agentgateway-proxy -f
 kubectl -n mcp-tool logs deploy/mcp-tool -f
 ```
 
-Each tool result includes `served_by`, the name of the pod that answered.
+```powershell
+kubectl -n travel-agent logs deploy/travel-agent -f
+```
+
+Each tool result includes `served_by`, the name of the pod that answered. In the gateway's log, MCP requests show `protocol=mcp` and A2A requests show `protocol=a2a` with the method (`a2a.method=SendMessage`).
 
 ### Proving the gateway is required
 
-[mcp-tool/k8s/optional/networkpolicy.yaml](mcp-tool/k8s/optional/networkpolicy.yaml) lets only the `agentgateway-system` namespace reach `mcp-tool`. With it applied, a direct call from the agent pod to `http://mcp-tool.mcp-tool:8000/mcp` times out, while calls through the gateway still work. minikube's default network plugin ignores NetworkPolicy, so this needs a cluster started with one that enforces it (`minikube start -p <profile> --cni=calico`).
+[mcp-tool/k8s/optional/networkpolicy.yaml](mcp-tool/k8s/optional/networkpolicy.yaml) lets only the `agentgateway-system` namespace reach `mcp-tool`. With it applied, a direct call from the agent pod to `http://mcp-tool.mcp-tool:8000/mcp` times out, while calls through the gateway still work. minikube's default network plugin ignores NetworkPolicy, so this needs a cluster started with one that enforces it (`minikube start -p <profile> --cni=calico`). travel-agent has no such policy yet; the same pattern (allow ingress only from `agentgateway-system`) would make the gateway the only way in.
 
 ## Updating or removing a component
 
 - **Update:** after a code change, bump the image tag (for example `0.1.1`) in both the build command (still with `--all`) and that component's `k8s/10-*.yaml`, then build and apply again. Reusing the same tag keeps the old image on nodes that already have it.
-- **Remove:** deleting a folder's manifests removes only that component and its namespace:
+- **Remove:** deleting a folder's manifests removes only that component and its namespace, including any API key Secret in it:
 
 ```powershell
 kubectl delete -f ui/k8s/
 ```
+
+```powershell
+kubectl delete -f travel-agent/k8s/
+```
+
+```powershell
+kubectl delete -f agent/k8s/
+```
+
+```powershell
+kubectl delete -f mcp-tool/k8s/
+```
+
+Remove `travel-agent/k8s/` and `mcp-tool/k8s/` before uninstalling agentgateway: their `AgentgatewayBackend` resources need its CRDs. Uninstalling agentgateway is in [Updating or removing the MCP tool](#updating-or-removing-the-mcp-tool).
 
 ## Configuration
 
@@ -722,6 +741,7 @@ kubectl delete -f ui/k8s/
 | agent | `OPENAI_MODEL` | `gpt-6-luna` | Model used by `/ask` |
 | agent | `AGENT_REASONING_EFFORT` | unset | Optional, reasoning models only: `low` / `medium` / `high` |
 | agent | `AGENT_MAX_STEPS` | `10` | Cap on model ↔ tool rounds per question |
+| agent | `AGENT_SYSTEM_PROMPT` | built in | Instructions for the model, including when to delegate to travel-agent |
 | agent | `TRAVEL_AGENT_URL` | `http://agentgateway-proxy.agentgateway-system.svc.cluster.local/a2a/travel` | travel-agent's A2A route on the gateway. `""` turns delegation off. |
 | agent | `A2A_TIMEOUT_SECONDS` | `240` | How long the agent waits for travel-agent |
 | agent | `OPENAI_BASE_URL` | unset | Optional: route LLM traffic through agentgateway too, once you add an OpenAI route |
@@ -729,10 +749,15 @@ kubectl delete -f ui/k8s/
 | travel-agent | `PUBLIC_URL` | gateway `/a2a/travel` | Address its Agent Card advertises |
 | travel-agent | `OPENAI_API_KEY` | Secret `openai-api-key` in namespace `travel-agent` | Needed to answer questions |
 | travel-agent | `OPENAI_MODEL` | `gpt-6-luna` | Model it uses |
+| travel-agent | `AGENT_REASONING_EFFORT` | unset | Optional, reasoning models only: `low` / `medium` / `high` |
+| travel-agent | `AGENT_MAX_STEPS` | `10` | Cap on model ↔ tool rounds per question |
+| travel-agent | `AGENT_SYSTEM_PROMPT` | built in | Instructions for its model |
 | ui | `AGENT_URL` | `http://agent.agent.svc.cluster.local:8080` | Agent Service the UI calls |
 | ui | `AGENT_TIMEOUT_SECONDS` | `300` | How long the UI waits for an answer |
+| mcp-tool | `HOST`, `PORT` | `0.0.0.0`, `8000` | Where the MCP server listens |
+| all | `LOG_LEVEL` | `INFO` | Python log level |
 
-Set these in [agent/k8s/10-agent.yaml](agent/k8s/10-agent.yaml) and [ui/k8s/10-ui.yaml](ui/k8s/10-ui.yaml).
+Set these in [agent/k8s/10-agent.yaml](agent/k8s/10-agent.yaml), [travel-agent/k8s/10-travel-agent.yaml](travel-agent/k8s/10-travel-agent.yaml), [ui/k8s/10-ui.yaml](ui/k8s/10-ui.yaml) and [mcp-tool/k8s/10-mcp-tool.yaml](mcp-tool/k8s/10-mcp-tool.yaml), then apply that folder again.
 
 ## Testing without the UI
 
@@ -748,23 +773,50 @@ Invoke-RestMethod http://localhost:8080/tools | ConvertTo-Json -Depth 6
 Invoke-RestMethod -Method Post http://localhost:8080/ask -ContentType 'application/json' -Body '{"question":"What is the weather in Paris, and what is 17 times 23?"}' | ConvertTo-Json -Depth 6
 ```
 
-Use the tool names `/tools` returns: agentgateway may prefix them when one backend has several targets.
+Use the tool names `/tools` returns: agentgateway may prefix them when one backend has several targets. A trip question (for example "Paris or Rome this weekend?") should show `ask_travel_agent` with `"via": "A2A"` in `tool_calls`.
+
+To talk A2A to travel-agent yourself, through the gateway, port-forward the gateway (in its own terminal):
+
+```powershell
+kubectl -n agentgateway-system port-forward deploy/agentgateway-proxy 8082:80
+```
+
+Read the Agent Card. Its `supportedInterfaces` URL is rewritten to the address you used, `http://localhost:8082/a2a/travel`:
+
+```powershell
+Invoke-RestMethod http://localhost:8082/a2a/travel/.well-known/agent-card.json | ConvertTo-Json -Depth 6
+```
+
+Send a message with A2A v1.0 JSON-RPC (`SendMessage`). This calls the OpenAI model, so it needs travel-agent's key:
+
+```powershell
+$body = @{ jsonrpc = '2.0'; id = '1'; method = 'SendMessage'; params = @{ message = @{ messageId = [guid]::NewGuid().ToString(); role = 'ROLE_USER'; parts = @(@{ text = 'Paris or Rome this weekend?' }) } } } | ConvertTo-Json -Depth 8
+Invoke-RestMethod -Method Post http://localhost:8082/a2a/travel -ContentType 'application/json' -Headers @{ 'A2A-Version' = '1.0' } -Body $body | ConvertTo-Json -Depth 8
+```
+
+The reply's `result.message.parts[0].text` is travel-agent's answer.
 
 ## Running locally without Kubernetes
 
-Use three terminals. There is no gateway outside the cluster, so locally the agent points straight at the tool.
+Use four terminals. There is no gateway outside the cluster, so locally the agents point straight at the tool and at each other. For the two agents, load your OpenAI key in that terminal first (`$env:OPENAI_API_KEY = Read-Host "OpenAI API key"`); without it, everything except `/ask` still works.
 
 ```powershell
 cd mcp-tool; python -m pip install -r requirements.txt; python server.py
 ```
 
 ```powershell
-cd agent; python -m pip install -r requirements.txt; $env:MCP_URL='http://127.0.0.1:8000/mcp'; uvicorn agent:app --port 8080
+cd travel-agent; python -m pip install -r requirements.txt; $env:MCP_URL='http://127.0.0.1:8000/mcp'; $env:PUBLIC_URL='http://127.0.0.1:8090'; uvicorn agent:app --port 8090
+```
+
+```powershell
+cd agent; python -m pip install -r requirements.txt; $env:MCP_URL='http://127.0.0.1:8000/mcp'; $env:TRAVEL_AGENT_URL='http://127.0.0.1:8090'; uvicorn agent:app --port 8080
 ```
 
 ```powershell
 cd ui; python -m pip install -r requirements.txt; $env:AGENT_URL='http://127.0.0.1:8080'; uvicorn app:app --port 8081
 ```
+
+Then open http://localhost:8081. If one of these ports is already taken (on this machine, a Docker container publishes 8000), the server may still start while requests reach the other program, and travel-agent answers with `MCPError(-32601, 'Not Found')`. Pick a free port instead: for example start mcp-tool with `$env:PORT='8765'` and use `http://127.0.0.1:8765/mcp` as `MCP_URL` in the two agent terminals. `netstat -ano | Select-String ':8000 '` shows who is listening.
 
 ## Troubleshooting
 
@@ -773,6 +825,8 @@ cd ui; python -m pip install -r requirements.txt; $env:AGENT_URL='http://127.0.0
 | Tools pill says "gateway error" (or `/tools` returns 502) | The gateway isn't routing. `kubectl -n mcp-tool describe httproute mcp` should show `Accepted` with resolved refs. Also check `kubectl -n mcp-tool describe agentgatewaybackend mcp-tools`. |
 | Backend finds no target | The selector only picks up Service ports with `appProtocol: agentgateway.dev/mcp` (or `agentgateway.dev/mcp-sse` for SSE) and the label `mcp-server: "true"`. Both are set in [mcp-tool/k8s/10-mcp-tool.yaml](mcp-tool/k8s/10-mcp-tool.yaml). |
 | Agent pill says "unreachable" | The agent isn't installed or ready: `kubectl -n agent get pods` |
-| `no matches for kind AgentgatewayBackend` when applying `mcp-tool/k8s/` | Install agentgateway first (step 1). |
+| `no matches for kind AgentgatewayBackend` when applying `mcp-tool/k8s/` or `travel-agent/k8s/` | Install agentgateway first (step 1). |
+| A travel question fails, or `ask_travel_agent` never shows up | See [travel-agent troubleshooting](#travel-agent-troubleshooting). `kubectl -n travel-agent describe httproute travel-agent-a2a` should show `Accepted` with resolved refs. |
+| An agent's `/ask` says the key is missing although you created the Secret | The Secret is in another namespace, or was created in a terminal tab without the key loaded (0 bytes). Check with `kubectl -n <namespace> describe secret openai-api-key`, recreate it, then `rollout restart`. |
 | Pods stuck in `ErrImageNeverPull` | The image isn't on the node the pod was scheduled to (`kubectl get pods -o wide` shows the node). Rebuild with `minikube -p llm-gateway image build --all ...`, then `kubectl -n <namespace> rollout restart deploy/<name>`. |
 | Pods stuck in `ImagePullBackOff` with "pull access denied" | The Deployment is still on the old `imagePullPolicy: IfNotPresent`. Re-apply that component's `k8s/` folder, then rebuild with `--all` as above. |
