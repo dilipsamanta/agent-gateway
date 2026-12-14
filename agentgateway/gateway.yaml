@@ -1,6 +1,9 @@
-# OPTIONAL: the Gateway from the agentgateway quickstart. Apply it only if you don't already
-# have a Gateway named agentgateway-proxy in agentgateway-system
-# (check: kubectl get gateway -n agentgateway-system).
+# REQUIRED: the shared Gateway that every component's HTTPRoute attaches to (/mcp from
+# mcp-tool, /a2a/travel from travel-agent). The agentgateway Helm chart (v1.8.1) installs
+# only the controller and the "agentgateway" GatewayClass, not a Gateway, so apply this
+# once after the chart. For it, the controller creates the proxy Deployment and Service
+# agentgateway-proxy, which the agents' MCP_URL and TRAVEL_AGENT_URL point at.
+# Check: kubectl -n agentgateway-system get gateway agentgateway-proxy (PROGRAMMED True).
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
