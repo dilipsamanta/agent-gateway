@@ -58,7 +58,7 @@
 <body>
 <header>
   <h1>Agent demo</h1>
-  <span class="flow">UI → agent → agentgateway → MCP tool</span>
+  <span class="flow">UI → agent → agentgateway → MCP tool &amp; travel-agent (A2A)</span>
   <div class="status">
     <span id="pill-agent" class="pill">agent: checking…</span>
     <span id="pill-llm" class="pill">LLM: …</span>
@@ -75,6 +75,7 @@
       <button class="chip" data-q="What time is it in Tokyo and in London right now?">Time in Tokyo &amp; London</button>
       <button class="chip" data-q="Is it warmer in Bengaluru or Oslo? By how many degrees?">Warmer city?</button>
       <button class="chip" data-q="Divide 10 by 0, then explain what happened.">Tool error</button>
+      <button class="chip" data-q="Help me plan a weekend trip: Paris or Rome? Compare the weather and the local time.">Trip (A2A to travel-agent)</button>
     </div>
     <div id="ask-out"></div>
   </section>
@@ -182,7 +183,9 @@ async function ask() {
     parts.push(el("p", { className: "muted", textContent: calls.length ? `${calls.length} tool call(s) through agentgateway:` : "No tools were called." }));
     if (calls.length) {
       parts.push(el("ol", { className: "calls" }, ...calls.map((c) =>
-        el("li", {}, el("code", { textContent: c.tool }), " ", el("code", { textContent: JSON.stringify(c.input) })))));
+        el("li", {}, el("code", { textContent: c.tool }),
+          c.via ? el("span", { className: "muted", textContent: ` (${c.via} → ${c.agent} via agentgateway)` }) : "",
+          " ", el("code", { textContent: JSON.stringify(c.input) })))));
     }
     parts.push(rawJson(data));
     out.replaceChildren(...parts);

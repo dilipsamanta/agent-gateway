@@ -1,6 +1,7 @@
 # Agent: Deployment + ClusterIP Service.
 # MCP_URL points at agentgateway, never at the mcp-tool Service, so every tool call
-# goes agent -> agentgateway -> mcp-tool.
+# goes agent -> agentgateway -> mcp-tool. Likewise TRAVEL_AGENT_URL points at the gateway's
+# A2A route, so delegation goes agent -> agentgateway -> travel-agent.
 #
 # The OpenAI key comes from a Secret you create yourself (see README):
 #   kubectl -n agent create secret generic openai-api-key --from-literal=OPENAI_API_KEY=...
@@ -24,7 +25,7 @@ spec:
     spec:
       containers:
         - name: agent
-          image: agent:0.2.0
+          image: agent:0.3.0
           imagePullPolicy: Never   # local image built on every minikube node (`image build --all`); never pull from a registry
           ports:
             - name: http
@@ -32,6 +33,9 @@ spec:
           env:
             - name: MCP_URL
               value: http://agentgateway-proxy.agentgateway-system.svc.cluster.local/mcp
+            # A2A route for travel-agent on agentgateway; set to "" to turn delegation off
+            - name: TRAVEL_AGENT_URL
+              value: http://agentgateway-proxy.agentgateway-system.svc.cluster.local/a2a/travel
             - name: OPENAI_MODEL
               value: gpt-6-luna
             # Optional, for reasoning models only: low / medium / high

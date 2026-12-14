@@ -4,10 +4,13 @@ Endpoints:
   GET  /healthz  liveness probe
   GET  /tools    list the tools agentgateway exposes (no LLM, no API key needed)
   POST /call     call one tool by name through agentgateway (no LLM, no API key needed)
-  POST /ask      ask a question; an OpenAI model decides which tools to call, through agentgateway
+  POST /ask      ask a question; an OpenAI model decides which tools to call, through agentgateway.
+                 Besides the MCP tools it can delegate travel questions to travel-agent over A2A.
 
 MCP_URL must point at agentgateway's MCP route, not at the tool server, e.g.
   http://agentgateway-proxy.agentgateway-system.svc.cluster.local/mcp
+TRAVEL_AGENT_URL must point at agentgateway's A2A route for travel-agent (empty disables it), e.g.
+  http://agentgateway-proxy.agentgateway-system.svc.cluster.local/a2a/travel
 """
 
 import json
@@ -16,7 +19,11 @@ import os
 from contextlib import asynccontextmanager
 from typing import Any
 
+import httpx
 import openai
+from a2a.client import A2ACardResolver, ClientConfig, create_client
+from a2a.helpers import get_stream_response_text, new_text_message
+from a2a.types import Role, SendMessageRequest
 from fastapi import FastAPI, HTTPException
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
@@ -27,11 +34,33 @@ MODEL = os.getenv("OPENAI_MODEL", "gpt-6-luna")
 # Optional: "low" / "medium" / "high". Only reasoning models accept it, so it is sent only when set.
 REASONING_EFFORT = os.getenv("AGENT_REASONING_EFFORT", "").strip()
 MAX_STEPS = int(os.getenv("AGENT_MAX_STEPS", "10"))
+TRAVEL_AGENT_URL = os.getenv(
+    "TRAVEL_AGENT_URL", "http://agentgateway-proxy.agentgateway-system.svc.cluster.local/a2a/travel"
+).strip().rstrip("/")
+A2A_TIMEOUT_SECONDS = float(os.getenv("A2A_TIMEOUT_SECONDS", "240"))
 SYSTEM_PROMPT = os.getenv(
     "AGENT_SYSTEM_PROMPT",
     "You are a helpful assistant. Use the available tools whenever they can answer part of the "
-    "question, and base your answer on what they return. Keep the answer short.",
+    "question, and base your answer on what they return. Trip planning and destination "
+    "comparisons belong to the travel agent: pass those to ask_travel_agent rather than "
+    "answering them yourself. Keep the answer short.",
 )
+
+# A tool the model can call that is not an MCP tool: delegation to travel-agent over A2A.
+TRAVEL_TOOL = {
+    "type": "function",
+    "name": "ask_travel_agent",
+    "description": "Ask the travel agent, a separate specialist agent, a travel planning question "
+    "(which destination to pick, weather and local time at places you might visit). "
+    "It answers in plain text.",
+    "parameters": {
+        "type": "object",
+        "properties": {"question": {"type": "string", "description": "The full travel question, with all places and dates."}},
+        "required": ["question"],
+        "additionalProperties": False,
+    },
+    "strict": True,
+}
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("agent")
@@ -78,6 +107,32 @@ def _tool_output(result) -> str:
     return f"ERROR: {text}" if result.is_error else text
 
 
+async def ask_travel_agent(question: str) -> str:
+    """Send one A2A message to travel-agent through agentgateway and return its text reply."""
+    async with httpx.AsyncClient(timeout=A2A_TIMEOUT_SECONDS) as http:
+        card = await A2ACardResolver(http, TRAVEL_AGENT_URL).get_agent_card()
+        # Whatever address the Agent Card advertises, send the message to the gateway route.
+        for interface in card.supported_interfaces:
+            interface.url = TRAVEL_AGENT_URL
+        client = await create_client(card, client_config=ClientConfig(streaming=False, httpx_client=http))
+        try:
+            request = SendMessageRequest(message=new_text_message(question, role=Role.ROLE_USER))
+            replies = [get_stream_response_text(event) async for event in client.send_message(request)]
+        finally:
+            await client.close()
+    return "\n".join(r for r in replies if r) or "The travel agent returned no text."
+
+
+async def _delegate_to_travel_agent(args: dict) -> str:
+    """Run ask_travel_agent for the model; failures become text the model can read."""
+    try:
+        return await ask_travel_agent(str(args.get("question", "")))
+    except Exception as wrapped:
+        exc = _root_cause(wrapped)
+        log.exception("A2A call to travel-agent via %s failed", TRAVEL_AGENT_URL)
+        return f"ERROR: could not reach the travel agent via agentgateway ({exc!r})"
+
+
 class CallRequest(BaseModel):
     name: str = Field(description="Tool name as listed by GET /tools")
     arguments: dict[str, Any] = Field(default_factory=dict)
@@ -95,6 +150,7 @@ async def healthz() -> dict:
         "provider": "openai",
         "model": MODEL,
         "llm_configured": _has_openai_credentials(),
+        "travel_agent_url": TRAVEL_AGENT_URL or None,
     }
 
 
@@ -137,6 +193,8 @@ async def ask(req: AskRequest) -> dict:
     try:
         async with mcp_session() as session:
             tools = [_to_openai_tool(t) for t in (await session.list_tools()).tools]
+            if TRAVEL_AGENT_URL:
+                tools.append(TRAVEL_TOOL)
             params: dict[str, Any] = {"model": MODEL, "instructions": SYSTEM_PROMPT, "tools": tools}
             if REASONING_EFFORT:
                 params["reasoning"] = {"effort": REASONING_EFFORT}
@@ -158,8 +216,14 @@ async def ask(req: AskRequest) -> dict:
                         args, output = None, "ERROR: the arguments were not valid JSON"
                     else:
                         log.info("function_call %s %s", call.name, json.dumps(args))
-                        output = _tool_output(await session.call_tool(call.name, args))
-                    trace.append({"tool": call.name, "input": args})
+                        if call.name == TRAVEL_TOOL["name"]:
+                            output = await _delegate_to_travel_agent(args)
+                        else:
+                            output = _tool_output(await session.call_tool(call.name, args))
+                    entry = {"tool": call.name, "input": args}
+                    if call.name == TRAVEL_TOOL["name"]:
+                        entry.update(via="A2A", agent="travel-agent", output=output)
+                    trace.append(entry)
                     outputs.append({"type": "function_call_output", "call_id": call.call_id, "output": output})
 
                 # previous_response_id carries the conversation; instructions and tools must be re-sent.

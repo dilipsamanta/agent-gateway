@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
         - name: agent-ui
-          image: agent-ui:0.1.0
+          image: agent-ui:0.2.0
           imagePullPolicy: Never   # local image built on every minikube node (`image build --all`); never pull from a registry
           ports:
             - name: http

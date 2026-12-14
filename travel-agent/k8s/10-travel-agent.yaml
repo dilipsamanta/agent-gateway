@@ -1,0 +1,80 @@
+# travel-agent: an A2A server (Deployment + ClusterIP Service).
+# Nothing calls this Service directly: other agents use agentgateway's /a2a/travel route
+# (20-agentgateway-route.yaml), and travel-agent itself reaches its tools through
+# agentgateway's /mcp route.
+#
+# The OpenAI key comes from a Secret in this namespace that you create yourself (see README):
+#   kubectl -n travel-agent create secret generic openai-api-key --from-literal=OPENAI_API_KEY=...
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: travel-agent
+  namespace: travel-agent
+  labels:
+    app: travel-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: travel-agent
+  template:
+    metadata:
+      labels:
+        app: travel-agent
+    spec:
+      containers:
+        - name: travel-agent
+          image: travel-agent:0.1.0
+          imagePullPolicy: Never   # local image built on every minikube node (`image build --all`); never pull from a registry
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: MCP_URL
+              value: http://agentgateway-proxy.agentgateway-system.svc.cluster.local/mcp
+            # The address the Agent Card advertises: the gateway route, not this Service
+            - name: PUBLIC_URL
+              value: http://agentgateway-proxy.agentgateway-system.svc.cluster.local/a2a/travel
+            - name: OPENAI_MODEL
+              value: gpt-6-luna
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: openai-api-key
+                  key: OPENAI_API_KEY
+                  optional: true
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: travel-agent
+  namespace: travel-agent
+  labels:
+    app: travel-agent
+spec:
+  type: ClusterIP
+  selector:
+    app: travel-agent
+  ports:
+    - name: a2a
+      port: 8080
+      targetPort: http
