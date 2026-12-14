@@ -19,6 +19,7 @@ The agent never knows where the tool or the other agent runs: it only knows the 
 | [travel-agent/](travel-agent/) | A2A agent that plans trips with the MCP tools. Its [k8s/](travel-agent/k8s/) folder also registers it with the gateway as an A2A backend. | `travel-agent:0.1.0` | `travel-agent` |
 | [ui/](ui/) | Web page plus a small proxy to the agent | `agent-ui:0.2.0` | `agent-ui` |
 | [agentgateway/](agentgateway/) | The shared `Gateway` `agentgateway-proxy` (the Helm chart doesn't create one) | n/a | `agentgateway-system` |
+| [scripts/](scripts/) | `cluster.ps1` / `cluster.sh`: create, start, stop or delete the minikube cluster | n/a | n/a |
 | [docs/](docs/) | The diagrams above | n/a | n/a |
 
 ## Quick start
@@ -26,6 +27,14 @@ The agent never knows where the tool or the other agent runs: it only knows the 
 All commands run from the repository root. The kubectl context and minikube profile are both `llm-gateway`.
 
 **Tested environment:** minikube v1.37.0, profile **`llm-gateway`**: 3 nodes (`llm-gateway`, `llm-gateway-m02`, `llm-gateway-m03`), Docker driver, Kubernetes v1.34.0, Helm v3.18, agentgateway v1.8.1, on a Windows host. Every step-by-step section below was run on this cluster. The full path (UI → agent → agentgateway → travel-agent over A2A → agentgateway → mcp-tool over MCP) answered a real question with `gpt-6-luna`.
+
+### 0. Create the cluster (once)
+
+```powershell
+.\scripts\cluster.ps1 up
+```
+
+This creates the Docker-based minikube cluster `llm-gateway` described above (or starts it if it's stopped) and waits until all three nodes are Ready. Details and options are in [Creating the cluster](#creating-the-cluster).
 
 ### 1. Install agentgateway (once)
 
@@ -69,6 +78,46 @@ Each component also has a step-by-step section with checks:
 - [Deploying the agent](#deploying-the-agent-step-by-step) (including the OpenAI API key)
 - [Deploying the UI](#deploying-the-ui-step-by-step)
 - [Adding travel-agent (A2A)](#adding-travel-agent-agent-to-agent-a2a-through-agentgateway-step-by-step)
+
+## Creating the cluster
+
+[scripts/cluster.ps1](scripts/cluster.ps1) (Windows PowerShell) and [scripts/cluster.sh](scripts/cluster.sh) (bash on Linux, macOS or WSL) manage the minikube cluster this demo runs on. By default they reproduce the tested cluster:
+
+| Setting | Default | PowerShell parameter | bash variable |
+|---|---|---|---|
+| Profile (also the kubectl context) | `llm-gateway` | `-ProfileName` | `PROFILE` |
+| Driver and container runtime | `docker` | n/a | n/a |
+| Nodes | `3` | `-Nodes` | `NODES` |
+| CPUs per node | `2` | `-Cpus` | `CPUS` |
+| Memory per node | `3072` MB | `-MemoryMb` | `MEMORY_MB` |
+| Disk per node | `20000` MB | `-DiskMb` | `DISK_MB` |
+| Kubernetes | `v1.34.0` | `-KubernetesVersion` | `K8S_VERSION` |
+| CNI | minikube's default (ignores NetworkPolicy) | `-Cni calico` | `CNI=calico` |
+
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) running (three nodes at 3 GB each need about 9 GB of Docker memory), plus [minikube](https://minikube.sigs.k8s.io/docs/start/) (tested with v1.37.0), [kubectl](https://kubernetes.io/docs/tasks/tools/), and [Helm](https://helm.sh/docs/intro/install/) for agentgateway. The scripts check for Docker, minikube and kubectl before doing anything.
+
+| Action | PowerShell | bash | What it does |
+|---|---|---|---|
+| `up` | `.\scripts\cluster.ps1 up` | `./scripts/cluster.sh up` | Creates the cluster if it doesn't exist, starts it if it's stopped, switches kubectl to it, and waits for every node to be Ready. Safe to run again. |
+| `status` | `.\scripts\cluster.ps1 status` | `./scripts/cluster.sh status` | Shows the cluster, its nodes and which demo namespaces exist. |
+| `down` | `.\scripts\cluster.ps1 down` | `./scripts/cluster.sh down` | Stops the cluster. Workloads, Secrets and built images are kept; `up` brings them back. |
+| `delete` | `.\scripts\cluster.ps1 delete` | `./scripts/cluster.sh delete` | Deletes the cluster and everything in it, including Secrets and built images. Asks you to type the profile name first (skip with `-Force` / `FORCE=1`). |
+
+Add `-DryRun` (PowerShell) or `DRY_RUN=1` (bash) to print the minikube commands without running them. For example, to see how a cluster that enforces NetworkPolicy would be created (needed for [Proving the gateway is required](#proving-the-gateway-is-required)):
+
+```powershell
+.\scripts\cluster.ps1 up -ProfileName llm-gateway-calico -Cni calico -DryRun
+```
+
+Nodes, CPUs, memory, disk, Kubernetes version and CNI only apply when the cluster is created. To change them, `delete` the cluster and run `up` again. After a `delete`, everything is gone: start again from [Quick start](#quick-start) step 1 (rebuild the images with `--all` and recreate the OpenAI key Secrets).
+
+PowerShell may refuse to run scripts from a downloaded repository. If it does, allow them for the current window only:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+```
+
+The PowerShell script was tested on this Windows host: `status` and `up` against the running `llm-gateway` cluster, and a full create → `down` → `up` → `delete` cycle on a throwaway one-node profile. The bash script was run in Git Bash: `status` and `up` against `llm-gateway`, and dry runs of create, `down` and `delete`.
 
 ## Deploying agentgateway and the MCP tool (step by step)
 
