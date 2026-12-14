@@ -1,0 +1,71 @@
+# MCP tool server: Deployment + ClusterIP Service.
+# The Service is what agentgateway discovers: the `mcp-server: "true"` label is matched by the
+# AgentgatewayBackend selector, and `appProtocol: agentgateway.dev/mcp` marks the port as
+# MCP Streamable HTTP (use agentgateway.dev/mcp-sse for an SSE server).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-tool
+  namespace: mcp-tool
+  labels:
+    app: mcp-tool
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mcp-tool
+  template:
+    metadata:
+      labels:
+        app: mcp-tool
+    spec:
+      containers:
+        - name: mcp-tool
+          image: mcp-tool:0.1.0
+          imagePullPolicy: IfNotPresent   # image is built straight into minikube
+          ports:
+            - name: mcp
+              containerPort: 8000
+          env:
+            - name: PORT
+              value: "8000"
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: mcp
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: mcp
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-tool
+  namespace: mcp-tool
+  labels:
+    app: mcp-tool
+    mcp-server: "true"
+  annotations:
+    agentgateway.dev/mcp-path: /mcp
+    agentgateway.dev/mcp-target-name: demo-tools
+spec:
+  type: ClusterIP
+  selector:
+    app: mcp-tool
+  ports:
+    - name: mcp
+      port: 8000
+      targetPort: mcp
+      appProtocol: agentgateway.dev/mcp

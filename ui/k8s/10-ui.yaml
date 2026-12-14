@@ -1,0 +1,68 @@
+# UI: Deployment + NodePort Service.
+# The UI calls the agent Service (installed separately from agent/k8s/) at AGENT_URL.
+# Open it with:  minikube -p llm-gateway service agent-ui -n agent-ui
+#            or: kubectl -n agent-ui port-forward svc/agent-ui 8081:80
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-ui
+  namespace: agent-ui
+  labels:
+    app: agent-ui
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agent-ui
+  template:
+    metadata:
+      labels:
+        app: agent-ui
+    spec:
+      containers:
+        - name: agent-ui
+          image: agent-ui:0.1.0
+          imagePullPolicy: IfNotPresent   # image is built straight into minikube
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: AGENT_URL
+              value: http://agent.agent.svc.cluster.local:8080
+            - name: AGENT_TIMEOUT_SECONDS
+              value: "300"
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent-ui
+  namespace: agent-ui
+  labels:
+    app: agent-ui
+spec:
+  type: NodePort
+  selector:
+    app: agent-ui
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

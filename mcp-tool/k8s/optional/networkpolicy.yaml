@@ -1,0 +1,24 @@
+# OPTIONAL: make agentgateway the only way to reach the tool server.
+# Only pods in agentgateway-system may connect to mcp-tool, so the agent cannot bypass the gateway.
+#
+# minikube's default CNI does NOT enforce NetworkPolicy. Start minikube with a CNI that does,
+# for example:  minikube start --cni=calico
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mcp-tool-only-from-agentgateway
+  namespace: mcp-tool
+spec:
+  podSelector:
+    matchLabels:
+      app: mcp-tool
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: agentgateway-system
+      ports:
+        - port: 8000
+          protocol: TCP

@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1290" height="1060" viewBox="0 0 1290 1060" role="img" aria-label="agentgateway demo architecture">
+<title>agentgateway demo architecture</title>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+  <marker id="arrow-start" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+  <marker id="arrow-dash" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+  <filter id="shadow" x="-5%" y="-5%" width="110%" height="120%">
+    <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.10"/></filter>
+</defs>
+<rect width="1290" height="1060" rx="16" fill="#ffffff"/>
+<text x="32" y="50" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#1e293b" text-anchor="start" >agentgateway demo on minikube</text>
+<text x="32" y="76" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#64748b" text-anchor="start" >The agent reaches its tools only through agentgateway. Each coloured box is a namespace, installed separately from its own folder.</text>
+<rect x="480" y="104" width="230" height="64" rx="10" fill="#f7f1ea" stroke="#c49a6c" stroke-width="1.5"/>
+<text x="595" y="131" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#9a6a36" text-anchor="middle" >Anthropic API (Claude)</text>
+<text x="595" y="152" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="middle" >api.anthropic.com · outside the cluster</text>
+<rect x="30" y="330" width="150" height="80" rx="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="105" y="364" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#475569" text-anchor="middle" >Browser</text>
+<text x="105" y="385" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="middle" >you</text>
+<rect x="220" y="200" width="1052" height="560" rx="18" fill="#fafbfc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="7 6"/>
+<text x="240" y="226" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#64748b" text-anchor="start" >minikube cluster · profile llm-gateway</text>
+<rect x="240" y="240" width="220" height="505" rx="14" fill="#eef4ff" stroke="#6b93e8" stroke-width="1.5"/>
+<text x="256" y="262" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#2f5fc4" text-anchor="start" letter-spacing="1.2">NAMESPACE</text>
+<text x="256" y="284" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#2f5fc4" text-anchor="start" >agent-ui</text>
+<g filter="url(#shadow)"><rect x="254" y="300" width="192" height="140" rx="10" fill="#ffffff" stroke="#6b93e8" stroke-width="1.5"/></g>
+<text x="268" y="328" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e293b" text-anchor="start" >agent-ui</text>
+<text x="268" y="350" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#64748b" text-anchor="start" >Web page + /api proxy</text>
+<text x="268" y="372" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >container :8080</text>
+<rect x="254" y="460" width="192" height="40" rx="8" fill="#ffffff" stroke="#6b93e8" stroke-width="1"/>
+<text x="266" y="476" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#2f5fc4" text-anchor="start" letter-spacing="0.8">DEPLOYMENT</text>
+<text x="266" y="493" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >agent-ui</text>
+<rect x="254" y="510" width="192" height="40" rx="8" fill="#ffffff" stroke="#6b93e8" stroke-width="1"/>
+<text x="266" y="526" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#2f5fc4" text-anchor="start" letter-spacing="0.8">SERVICE</text>
+<text x="266" y="543" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >agent-ui · NodePort :80</text>
+<rect x="254" y="560" width="192" height="40" rx="8" fill="#ffffff" stroke="#6b93e8" stroke-width="1"/>
+<text x="266" y="576" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#2f5fc4" text-anchor="start" letter-spacing="0.8">ENV</text>
+<text x="266" y="593" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >AGENT_URL → agent:8080</text>
+<text x="256" y="728" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" >source: ui/k8s/</text>
+<rect x="480" y="240" width="230" height="505" rx="14" fill="#f3efff" stroke="#9a82ec" stroke-width="1.5"/>
+<text x="496" y="262" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#6a4fd0" text-anchor="start" letter-spacing="1.2">NAMESPACE</text>
+<text x="496" y="284" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#6a4fd0" text-anchor="start" >agent</text>
+<g filter="url(#shadow)"><rect x="494" y="300" width="202" height="140" rx="10" fill="#ffffff" stroke="#9a82ec" stroke-width="1.5"/></g>
+<text x="508" y="328" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e293b" text-anchor="start" >agent</text>
+<text x="508" y="350" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#64748b" text-anchor="start" >FastAPI · tool-use loop</text>
+<text x="508" y="372" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >:8080  /ask  /tools  /call</text>
+<rect x="494" y="460" width="202" height="40" rx="8" fill="#ffffff" stroke="#9a82ec" stroke-width="1"/>
+<text x="506" y="476" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#6a4fd0" text-anchor="start" letter-spacing="0.8">DEPLOYMENT</text>
+<text x="506" y="493" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >agent</text>
+<rect x="494" y="510" width="202" height="40" rx="8" fill="#ffffff" stroke="#9a82ec" stroke-width="1"/>
+<text x="506" y="526" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#6a4fd0" text-anchor="start" letter-spacing="0.8">SERVICE</text>
+<text x="506" y="543" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >agent · :8080</text>
+<rect x="494" y="560" width="202" height="40" rx="8" fill="#ffffff" stroke="#9a82ec" stroke-width="1"/>
+<text x="506" y="576" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#6a4fd0" text-anchor="start" letter-spacing="0.8">SECRET</text>
+<text x="506" y="593" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >anthropic-api-key (optional)</text>
+<rect x="494" y="610" width="202" height="40" rx="8" fill="#ffffff" stroke="#9a82ec" stroke-width="1"/>
+<text x="506" y="626" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#6a4fd0" text-anchor="start" letter-spacing="0.8">ENV</text>
+<text x="506" y="643" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >MCP_URL → gateway /mcp</text>
+<text x="496" y="728" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" >source: agent/k8s/</text>
+<rect x="730" y="240" width="240" height="505" rx="14" fill="#fff3e0" stroke="#ee9b2f" stroke-width="2.5"/>
+<text x="746" y="262" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#b86a06" text-anchor="start" letter-spacing="1.2">NAMESPACE</text>
+<text x="746" y="284" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#b86a06" text-anchor="start" >agentgateway-system</text>
+<g filter="url(#shadow)"><rect x="744" y="300" width="212" height="140" rx="10" fill="#ffffff" stroke="#ee9b2f" stroke-width="1.5"/></g>
+<text x="758" y="328" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e293b" text-anchor="start" >agentgateway-proxy</text>
+<text x="758" y="350" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#64748b" text-anchor="start" >MCP-aware proxy</text>
+<text x="758" y="372" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >:80  route /mcp</text>
+<rect x="744" y="460" width="212" height="40" rx="8" fill="#ffffff" stroke="#ee9b2f" stroke-width="1"/>
+<text x="756" y="476" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#b86a06" text-anchor="start" letter-spacing="0.8">HELM</text>
+<text x="756" y="493" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >agentgateway v1.8.1</text>
+<text x="746" y="728" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" >source: agentgateway/ + helm</text>
+<rect x="990" y="240" width="265" height="505" rx="14" fill="#eaf7ef" stroke="#4bb27a" stroke-width="1.5"/>
+<text x="1006" y="262" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#22814f" text-anchor="start" letter-spacing="1.2">NAMESPACE</text>
+<text x="1006" y="284" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#22814f" text-anchor="start" >mcp-tool</text>
+<g filter="url(#shadow)"><rect x="1004" y="300" width="237" height="140" rx="10" fill="#ffffff" stroke="#4bb27a" stroke-width="1.5"/></g>
+<text x="1018" y="328" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e293b" text-anchor="start" >mcp-tool</text>
+<text x="1018" y="350" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#64748b" text-anchor="start" >MCP server · Streamable HTTP</text>
+<text x="1018" y="372" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >:8000/mcp</text>
+<text x="1018" y="398" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12" font-weight="400" fill="#22814f" text-anchor="start" >get_weather · calculate</text>
+<text x="1018" y="416" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12" font-weight="400" fill="#22814f" text-anchor="start" >get_current_time</text>
+<rect x="1004" y="460" width="237" height="40" rx="8" fill="#ffffff" stroke="#4bb27a" stroke-width="1"/>
+<text x="1016" y="476" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#22814f" text-anchor="start" letter-spacing="0.8">DEPLOYMENT</text>
+<text x="1016" y="493" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >mcp-tool</text>
+<rect x="1004" y="510" width="237" height="56" rx="8" fill="#ffffff" stroke="#4bb27a" stroke-width="1"/>
+<text x="1016" y="526" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#22814f" text-anchor="start" letter-spacing="0.8">SERVICE</text>
+<text x="1016" y="543" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >mcp-tool · :8000</text>
+<text x="1016" y="559" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" >label mcp-server=true</text>
+<rect x="1004" y="576" width="237" height="56" rx="8" fill="#ffffff" stroke="#4bb27a" stroke-width="1"/>
+<text x="1016" y="592" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#22814f" text-anchor="start" letter-spacing="0.8">AGENTGATEWAYBACKEND</text>
+<text x="1016" y="609" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >mcp-tools</text>
+<text x="1016" y="625" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" >selects mcp-server=true</text>
+<rect x="1004" y="642" width="237" height="40" rx="8" fill="#ffffff" stroke="#4bb27a" stroke-width="1"/>
+<text x="1016" y="658" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#22814f" text-anchor="start" letter-spacing="0.8">HTTPROUTE</text>
+<text x="1016" y="675" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >/mcp → mcp-tools</text>
+<text x="1006" y="728" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" >source: mcp-tool/k8s/</text>
+<rect x="744" y="642" width="212" height="40" rx="8" fill="#ffffff" stroke="#ee9b2f" stroke-width="1"/>
+<text x="756" y="658" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#b86a06" text-anchor="start" letter-spacing="0.8">GATEWAY</text>
+<text x="756" y="675" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >agentgateway-proxy · :80</text>
+<line x1="1004" y1="662.0" x2="958" y2="662.0" stroke="#64748b" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#arrow-dash)"/>
+<line x1="180" y1="370" x2="252" y2="370" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+<circle cx="216" cy="350" r="12" fill="#1e293b"/><text x="216" y="354.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle" >1</text>
+<line x1="446" y1="370" x2="492" y2="370" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+<circle cx="469" cy="350" r="12" fill="#1e293b"/><text x="469" y="354.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle" >2</text>
+<line x1="595" y1="300" x2="595" y2="170" stroke="#334155" stroke-width="2" marker-start="url(#arrow-start)" marker-end="url(#arrow)"/>
+<circle cx="620" cy="186" r="12" fill="#1e293b"/><text x="620" y="190.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle" >3</text>
+<line x1="696" y1="370" x2="742" y2="370" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+<circle cx="719" cy="350" r="12" fill="#1e293b"/><text x="719" y="354.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle" >4</text>
+<line x1="956" y1="370" x2="1002" y2="370" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+<circle cx="979" cy="350" r="12" fill="#1e293b"/><text x="979" y="354.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle" >5</text>
+<text x="32" y="806" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#1e293b" text-anchor="start" >How a question flows</text>
+<circle cx="46" cy="835" r="11" fill="#1e293b"/><text x="46" y="839.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle" >1</text>
+<text x="68" y="840" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#1e293b" text-anchor="start" >You open the UI and ask a question; the page sends it to the UI&#x27;s own /api/ask.</text>
+<circle cx="46" cy="865" r="11" fill="#1e293b"/><text x="46" y="869.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle" >2</text>
+<text x="68" y="870" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#1e293b" text-anchor="start" >The UI forwards it to the agent Service (POST /ask on agent.agent:8080).</text>
+<circle cx="46" cy="895" r="11" fill="#1e293b"/><text x="46" y="899.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle" >3</text>
+<text x="68" y="900" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#1e293b" text-anchor="start" >The agent sends the question plus the tool list to Claude, which decides which tools to call.</text>
+<circle cx="46" cy="925" r="11" fill="#1e293b"/><text x="46" y="929.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle" >4</text>
+<text x="68" y="930" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#1e293b" text-anchor="start" >For each tool call the agent sends an MCP tools/call to agentgateway at /mcp, never to the tool directly.</text>
+<circle cx="46" cy="955" r="11" fill="#1e293b"/><text x="46" y="959.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle" >5</text>
+<text x="68" y="960" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#1e293b" text-anchor="start" >agentgateway matches the HTTPRoute, picks the target from the AgentgatewayBackend, and forwards to mcp-tool:8000/mcp.</text>
+<circle cx="46" cy="985" r="11" fill="#1e293b"/><text x="46" y="989.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle" >6</text>
+<text x="68" y="990" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#1e293b" text-anchor="start" >Results return the same way. Steps 3 to 5 repeat until Claude answers; the UI shows the answer and every tool call.</text>
+<line x1="32" y1="1026" x2="82" y2="1026" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="92" y="1030" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#64748b" text-anchor="start" >request (responses return the same way)</text>
+<line x1="372" y1="1026" x2="422" y2="1026" stroke="#64748b" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#arrow-dash)"/>
+<text x="432" y="1030" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#64748b" text-anchor="start" >configuration link: the HTTPRoute attaches to the Gateway</text>
+<rect x="812" y="1015" width="22" height="16" rx="4" fill="#fff3e0" stroke="#ee9b2f" stroke-width="1.2"/>
+<text x="842" y="1030" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#64748b" text-anchor="start" >namespace = one folder, installed and deleted on its own</text>
+</svg>

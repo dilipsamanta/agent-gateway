@@ -1,0 +1,79 @@
+# Agent: Deployment + ClusterIP Service.
+# MCP_URL points at agentgateway, never at the mcp-tool Service, so every tool call
+# goes agent -> agentgateway -> mcp-tool.
+#
+# The Anthropic key comes from a Secret you create yourself (see README):
+#   kubectl -n agent create secret generic anthropic-api-key --from-literal=ANTHROPIC_API_KEY=...
+# It is optional: without it /tools and /call still work; only /ask needs it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent
+  namespace: agent
+  labels:
+    app: agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agent
+  template:
+    metadata:
+      labels:
+        app: agent
+    spec:
+      containers:
+        - name: agent
+          image: agent:0.1.0
+          imagePullPolicy: IfNotPresent   # image is built straight into minikube
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: MCP_URL
+              value: http://agentgateway-proxy.agentgateway-system.svc.cluster.local/mcp
+            - name: ANTHROPIC_MODEL
+              value: claude-opus-5-5
+            - name: AGENT_EFFORT
+              value: medium
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: anthropic-api-key
+                  key: ANTHROPIC_API_KEY
+                  optional: true
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent
+  namespace: agent
+  labels:
+    app: agent
+spec:
+  type: ClusterIP
+  selector:
+    app: agent
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

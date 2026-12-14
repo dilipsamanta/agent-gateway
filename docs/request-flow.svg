@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="982" viewBox="0 0 1180 982" role="img" aria-label="Sequence of an /ask request">
+<title>Sequence of an /ask request</title>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+  <marker id="arrow-start" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+  <marker id="arrow-dash" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+  <filter id="shadow" x="-5%" y="-5%" width="110%" height="120%">
+    <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.10"/></filter>
+</defs>
+<rect width="1180" height="982" rx="16" fill="#ffffff"/>
+<text x="32" y="50" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#1e293b" text-anchor="start" >What happens when you click Ask</text>
+<text x="32" y="76" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#64748b" text-anchor="start" >Every MCP message between the agent and the tool passes through agentgateway.</text>
+<rect x="420" y="486" width="725" height="292" rx="10" fill="#fbfcfe" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="6 5"/>
+<line x1="100" y1="154" x2="100" y2="942" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4 5"/>
+<g filter="url(#shadow)"><rect x="25" y="104" width="150" height="50" rx="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/></g>
+<text x="100" y="135" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#475569" text-anchor="middle" >Browser</text>
+<line x1="285" y1="154" x2="285" y2="942" stroke="#6b93e8" stroke-width="1.6" stroke-dasharray="4 5"/>
+<g filter="url(#shadow)"><rect x="210" y="104" width="150" height="50" rx="10" fill="#eef4ff" stroke="#6b93e8" stroke-width="1.5"/></g>
+<text x="285" y="135" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#2f5fc4" text-anchor="middle" >agent-ui</text>
+<line x1="470" y1="154" x2="470" y2="942" stroke="#9a82ec" stroke-width="1.6" stroke-dasharray="4 5"/>
+<g filter="url(#shadow)"><rect x="395" y="104" width="150" height="50" rx="10" fill="#f3efff" stroke="#9a82ec" stroke-width="1.5"/></g>
+<text x="470" y="135" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#6a4fd0" text-anchor="middle" >agent</text>
+<line x1="670" y1="154" x2="670" y2="942" stroke="#ee9b2f" stroke-width="3" stroke-dasharray=""/>
+<g filter="url(#shadow)"><rect x="595" y="104" width="150" height="50" rx="10" fill="#fff3e0" stroke="#ee9b2f" stroke-width="2.5"/></g>
+<text x="670" y="135" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#b86a06" text-anchor="middle" >agentgateway</text>
+<line x1="865" y1="154" x2="865" y2="942" stroke="#4bb27a" stroke-width="1.6" stroke-dasharray="4 5"/>
+<g filter="url(#shadow)"><rect x="790" y="104" width="150" height="50" rx="10" fill="#eaf7ef" stroke="#4bb27a" stroke-width="1.5"/></g>
+<text x="865" y="135" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#22814f" text-anchor="middle" >mcp-tool</text>
+<line x1="1065" y1="154" x2="1065" y2="942" stroke="#c49a6c" stroke-width="1.6" stroke-dasharray="4 5"/>
+<g filter="url(#shadow)"><rect x="990" y="104" width="150" height="50" rx="10" fill="#f7f1ea" stroke="#c49a6c" stroke-width="1.5"/></g>
+<text x="1065" y="135" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#9a6a36" text-anchor="middle" >Claude API</text>
+<path d="M420 496 a10 10 0 0 1 10 -10 h52 v16 l-10 10 h-52 z" fill="#e2e8f0"/>
+<text x="430" y="504" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#1e293b" text-anchor="start" >loop</text>
+<rect x="488" y="491" width="420" height="18" rx="4" fill="#fbfcfe"/>
+<text x="494" y="504" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" >until Claude stops calling tools (at most AGENT_MAX_STEPS rounds)</text>
+<line x1="106" y1="200" x2="279" y2="200" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="99.25" y="178" width="186.5" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="192.5" y="192" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12.5" font-weight="400" fill="#1e293b" text-anchor="middle" >POST /api/ask  {question}</text>
+<line x1="291" y1="242" x2="464" y2="242" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="339.45" y="220" width="76.1" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="377.5" y="234" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12.5" font-weight="400" fill="#1e293b" text-anchor="middle" >POST /ask</text>
+<line x1="476" y1="284" x2="664" y2="284" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="483.65" y="262" width="172.70000000000002" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="570.0" y="276" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12.5" font-weight="400" fill="#1e293b" text-anchor="middle" >initialize + tools/list</text>
+<line x1="676" y1="326" x2="859" y2="326" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="726.0" y="304" width="83.0" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="767.5" y="318" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12.5" font-weight="400" fill="#1e293b" text-anchor="middle" >tools/list</text>
+<line x1="859" y1="368" x2="676" y2="368" stroke="#64748b" stroke-width="1.8" stroke-dasharray="6 5" marker-end="url(#arrow-dash)"/>
+<rect x="736.35" y="346" width="62.300000000000004" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="767.5" y="360" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle" >3 tools</text>
+<line x1="664" y1="410" x2="476" y2="410" stroke="#64748b" stroke-width="1.8" stroke-dasharray="6 5" marker-end="url(#arrow-dash)"/>
+<rect x="531.95" y="388" width="76.1" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="570.0" y="402" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle" >tool list</text>
+<line x1="476" y1="452" x2="1059" y2="452" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="667.35" y="430" width="200.3" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="767.5" y="444" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#1e293b" text-anchor="middle" >question + tool definitions</text>
+<line x1="1059" y1="544" x2="476" y2="544" stroke="#64748b" stroke-width="1.8" stroke-dasharray="6 5" marker-end="url(#arrow-dash)"/>
+<rect x="632.85" y="522" width="269.3" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="767.5" y="536" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle" >tool_use: get_weather {city: &quot;Paris&quot;}</text>
+<line x1="476" y1="586" x2="664" y2="586" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="487.1" y="564" width="165.8" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="570.0" y="578" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12.5" font-weight="400" fill="#1e293b" text-anchor="middle" >tools/call get_weather</text>
+<line x1="676" y1="628" x2="859" y2="628" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="684.6" y="606" width="165.8" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="767.5" y="620" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12.5" font-weight="400" fill="#1e293b" text-anchor="middle" >tools/call get_weather</text>
+<line x1="859" y1="670" x2="676" y2="670" stroke="#64748b" stroke-width="1.8" stroke-dasharray="6 5" marker-end="url(#arrow-dash)"/>
+<rect x="677.7" y="648" width="179.60000000000002" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="767.5" y="662" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle" >result (+ served_by pod)</text>
+<line x1="664" y1="712" x2="476" y2="712" stroke="#64748b" stroke-width="1.8" stroke-dasharray="6 5" marker-end="url(#arrow-dash)"/>
+<rect x="542.3" y="690" width="55.400000000000006" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="570.0" y="704" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle" >result</text>
+<line x1="476" y1="754" x2="1059" y2="754" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="722.55" y="732" width="89.9" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="767.5" y="746" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12.5" font-weight="400" fill="#1e293b" text-anchor="middle" >tool_result</text>
+<line x1="1059" y1="816" x2="476" y2="816" stroke="#64748b" stroke-width="1.8" stroke-dasharray="6 5" marker-end="url(#arrow-dash)"/>
+<rect x="632.85" y="794" width="269.3" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="767.5" y="808" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle" >final answer  (stop_reason: end_turn)</text>
+<line x1="464" y1="858" x2="291" y2="858" stroke="#64748b" stroke-width="1.8" stroke-dasharray="6 5" marker-end="url(#arrow-dash)"/>
+<rect x="301.5" y="836" width="152.0" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="377.5" y="850" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle" >{answer, tool_calls}</text>
+<line x1="279" y1="900" x2="106" y2="900" stroke="#64748b" stroke-width="1.8" stroke-dasharray="6 5" marker-end="url(#arrow-dash)"/>
+<rect x="99.25" y="878" width="186.5" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="192.5" y="892" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle" >shows answer + tool calls</text>
+<line x1="32" y1="960" x2="82" y2="960" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)"/>
+<text x="92" y="964" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#64748b" text-anchor="start" >request</text>
+<line x1="172" y1="960" x2="222" y2="960" stroke="#64748b" stroke-width="1.8" stroke-dasharray="6 5" marker-end="url(#arrow-dash)"/>
+<text x="232" y="964" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#64748b" text-anchor="start" >response</text>
+</svg>
