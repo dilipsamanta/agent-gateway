@@ -22,7 +22,7 @@ spec:
       containers:
         - name: agent-ui
           image: agent-ui:0.1.0
-          imagePullPolicy: IfNotPresent   # image is built straight into minikube
+          imagePullPolicy: Never   # local image built on every minikube node (`image build --all`); never pull from a registry
           ports:
             - name: http
               containerPort: 8080

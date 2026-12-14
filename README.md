@@ -24,6 +24,8 @@ The agent never knows where the tool runs: it only knows the gateway's address (
 
 All commands run from the repository root. The kubectl context and minikube profile are both `llm-gateway`.
 
+**Tested environment:** minikube v1.37.0, profile **`llm-gateway`**: 3 nodes (`llm-gateway`, `llm-gateway-m02`, `llm-gateway-m03`), Docker driver, Kubernetes v1.34.0, on a Windows host. The UI deployment in [Deploying the UI](#deploying-the-ui-step-by-step) was run and verified on this cluster.
+
 ### 1. Install agentgateway (once)
 
 ```powershell
@@ -48,8 +50,10 @@ kubectl apply -f agentgateway/gateway.yaml
 
 Each component is one image build (straight into minikube, no registry) and one `kubectl apply`. The MCP tool needs step 1 first. Otherwise the order doesn't matter: the UI simply shows a component as unreachable until it's up.
 
+> **Always build with `--all`.** The `llm-gateway` cluster has three nodes (`llm-gateway`, `llm-gateway-m02`, `llm-gateway-m03`). Without `--all`, `minikube image build` puts the image on only one node, and a pod scheduled on another node can't start. The manifests use `imagePullPolicy: Never`, so a missing image shows up as `ErrImageNeverPull` instead of a failed pull from Docker Hub. Check which nodes have an image with `kubectl get nodes` and `minikube -p llm-gateway ssh -n <node> -- docker images <image>`.
+
 ```powershell
-minikube -p llm-gateway image build -t mcp-tool:0.1.0 ./mcp-tool
+minikube -p llm-gateway image build --all -t mcp-tool:0.1.0 ./mcp-tool
 ```
 
 ```powershell
@@ -57,20 +61,14 @@ kubectl apply -f mcp-tool/k8s/
 ```
 
 ```powershell
-minikube -p llm-gateway image build -t agent:0.1.0 ./agent
+minikube -p llm-gateway image build --all -t agent:0.1.0 ./agent
 ```
 
 ```powershell
 kubectl apply -f agent/k8s/
 ```
 
-```powershell
-minikube -p llm-gateway image build -t agent-ui:0.1.0 ./ui
-```
-
-```powershell
-kubectl apply -f ui/k8s/
-```
+For the UI, follow [Deploying the UI](#deploying-the-ui-step-by-step) below.
 
 ### 3. Add your Anthropic API key (only for "Ask the agent")
 
@@ -82,16 +80,128 @@ kubectl -n agent create secret generic anthropic-api-key --from-literal=ANTHROPI
 kubectl -n agent rollout restart deploy/agent
 ```
 
-### 4. Open the UI
+### 4. Deploy and open the UI
+
+See [Deploying the UI](#deploying-the-ui-step-by-step).
+
+## Deploying the UI (step by step)
+
+The UI is a separate component (folder [ui/](ui/), namespace `agent-ui`, image `agent-ui:0.1.0`), so it can be installed on its own, before or after the agent.
+
+> **Tested on minikube, profile `llm-gateway`** (minikube v1.37.0, 3 nodes, Docker driver, Kubernetes v1.34.0). With these steps the `agent-ui` pod reached `1/1 Running`, and `/` and `/healthz` returned 200. `/api/healthz` returned 502 until the agent was deployed, which is expected.
+
+### Before you start
+
+The cluster must be running, and kubectl must point at it:
+
+```powershell
+minikube -p llm-gateway status
+```
+
+```powershell
+kubectl config use-context llm-gateway
+```
+
+Run everything from the repository root:
+
+```powershell
+cd C:\SourceCodes\llm_gateway
+```
+
+### Step 1: Build the image on every node
+
+`--all` matters: `llm-gateway` has three nodes, and the pod can be scheduled on any of them. The build skips `ui/.venv` and `ui/k8s/` (see [ui/.dockerignore](ui/.dockerignore)).
+
+```powershell
+minikube -p llm-gateway image build --all -t agent-ui:0.1.0 ./ui
+```
+
+### Step 2: Check every node has the image
+
+Each of the three lines should end with `agent-ui:0.1.0`:
+
+```powershell
+foreach ($n in "llm-gateway","llm-gateway-m02","llm-gateway-m03") { "$n : " + (minikube -p llm-gateway ssh -n $n -- docker images agent-ui --format '{{.Repository}}:{{.Tag}}') }
+```
+
+### Step 3: Deploy
+
+This creates the `agent-ui` namespace, Deployment and NodePort Service from [ui/k8s/](ui/k8s/):
+
+```powershell
+kubectl apply -f ui/k8s/
+```
+
+### Step 4: Wait for the rollout
+
+```powershell
+kubectl -n agent-ui rollout status deploy/agent-ui
+```
+
+It should end with `deployment "agent-ui" successfully rolled out`.
+
+### Step 5: Check the pod and Service
+
+```powershell
+kubectl -n agent-ui get pods,svc -o wide
+```
+
+Expect the pod to be `1/1 Running` (on any of the three nodes), and the `agent-ui` Service to be `NodePort` with port `80:<nodePort>/TCP`.
+
+### Step 6 (optional): Check the app from inside the pod
+
+```powershell
+kubectl -n agent-ui exec deploy/agent-ui -- python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8080/healthz').read())"
+```
+
+This prints `{"status":"ok","agent_url":"http://agent.agent.svc.cluster.local:8080"}`.
+
+### Step 7: Open the UI
 
 ```powershell
 minikube -p llm-gateway service agent-ui -n agent-ui
 ```
 
-This opens the page through a tunnel; keep the terminal open. Or port-forward and browse to http://localhost:8081:
+With the Docker driver on Windows this opens a tunnel and your browser; keep that terminal open while you use the page. Alternatively, port-forward and browse to http://localhost:8081:
 
 ```powershell
 kubectl -n agent-ui port-forward svc/agent-ui 8081:80
+```
+
+### What you should see
+
+| Installed so far | Status pills |
+|---|---|
+| UI only | **agent: unreachable**, **tools: gateway error**. Expected, because there's nothing behind the UI yet. |
+| UI + agent | agent up. Tools stay in error until agentgateway and `mcp-tool` are installed. |
+| Everything + API key | agent up, LLM shows the model, tools: 3 via gateway |
+
+### UI troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `ErrImageNeverPull` | The image isn't on the pod's node. Repeat steps 1–2, then `kubectl -n agent-ui rollout restart deploy/agent-ui`. |
+| `ImagePullBackOff`, "pull access denied for agent-ui" | The Deployment was created from an older manifest (`imagePullPolicy: IfNotPresent`), and the image was missing on that node. Run steps 1–3 again. |
+| `CrashLoopBackOff` | Read the error: `kubectl -n agent-ui logs deploy/agent-ui` |
+| Pod stays `Pending` | `kubectl -n agent-ui describe pod -l app=agent-ui` and read the Events at the bottom. |
+| Page loads, but every call fails with 502 | The UI can't reach `http://agent.agent.svc.cluster.local:8080`. Install the agent (`agent/k8s/`), or fix `AGENT_URL` in [ui/k8s/10-ui.yaml](ui/k8s/10-ui.yaml). |
+
+### Updating or removing the UI
+
+After changing UI code, build a new tag on every node and point the Deployment at it:
+
+```powershell
+minikube -p llm-gateway image build --all -t agent-ui:0.1.1 ./ui
+```
+
+```powershell
+kubectl -n agent-ui set image deploy/agent-ui agent-ui=agent-ui:0.1.1
+```
+
+Also update the tag in [ui/k8s/10-ui.yaml](ui/k8s/10-ui.yaml), so the next `kubectl apply` doesn't switch back to the old one. To remove the UI and its namespace:
+
+```powershell
+kubectl delete -f ui/k8s/
 ```
 
 ## Using the UI
@@ -118,7 +228,7 @@ Each tool result includes `served_by`, the name of the pod that answered.
 
 ## Updating or removing a component
 
-- **Update:** after a code change, bump the image tag (for example `0.1.1`) in both the build command and that component's `k8s/10-*.yaml`, then build and apply again. Reusing the same tag keeps the old image.
+- **Update:** after a code change, bump the image tag (for example `0.1.1`) in both the build command (still with `--all`) and that component's `k8s/10-*.yaml`, then build and apply again. Reusing the same tag keeps the old image on nodes that already have it.
 - **Remove:** deleting a folder's manifests removes only that component and its namespace:
 
 ```powershell
@@ -180,4 +290,5 @@ cd ui; python -m pip install -r requirements.txt; $env:AGENT_URL='http://127.0.0
 | Backend finds no target | The selector only picks up Service ports with `appProtocol: agentgateway.dev/mcp` (or `agentgateway.dev/mcp-sse` for SSE) and the label `mcp-server: "true"`. Both are set in [mcp-tool/k8s/10-mcp-tool.yaml](mcp-tool/k8s/10-mcp-tool.yaml). |
 | Agent pill says "unreachable" | The agent isn't installed or ready: `kubectl -n agent get pods` |
 | `no matches for kind AgentgatewayBackend` when applying `mcp-tool/k8s/` | Install agentgateway first (step 1). |
-| Pods stuck in `ErrImageNeverPull` / `ImagePullBackOff` | The image was built into a different minikube profile. Rebuild with `-p llm-gateway`. |
+| Pods stuck in `ErrImageNeverPull` | The image isn't on the node the pod was scheduled to (`kubectl get pods -o wide` shows the node). Rebuild with `minikube -p llm-gateway image build --all ...`, then `kubectl -n <namespace> rollout restart deploy/<name>`. |
+| Pods stuck in `ImagePullBackOff` with "pull access denied" | The Deployment is still on the old `imagePullPolicy: IfNotPresent`. Re-apply that component's `k8s/` folder, then rebuild with `--all` as above. |
