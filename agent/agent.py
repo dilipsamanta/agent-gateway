@@ -4,7 +4,7 @@ Endpoints:
   GET  /healthz  liveness probe
   GET  /tools    list the tools agentgateway exposes (no LLM, no API key needed)
   POST /call     call one tool by name through agentgateway (no LLM, no API key needed)
-  POST /ask      ask a question; Claude decides which tools to call, through agentgateway
+  POST /ask      ask a question; an OpenAI model decides which tools to call, through agentgateway
 
 MCP_URL must point at agentgateway's MCP route, not at the tool server, e.g.
   http://agentgateway-proxy.agentgateway-system.svc.cluster.local/mcp
@@ -16,16 +16,16 @@ import os
 from contextlib import asynccontextmanager
 from typing import Any
 
-import anthropic
-from anthropic.lib.tools.mcp import async_mcp_tool
+import openai
 from fastapi import FastAPI, HTTPException
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from pydantic import BaseModel, Field
 
 MCP_URL = os.getenv("MCP_URL", "http://agentgateway-proxy.agentgateway-system.svc.cluster.local/mcp")
-MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-5-5")
-EFFORT = os.getenv("AGENT_EFFORT", "medium")
+MODEL = os.getenv("OPENAI_MODEL", "gpt-6-luna")
+# Optional: "low" / "medium" / "high". Only reasoning models accept it, so it is sent only when set.
+REASONING_EFFORT = os.getenv("AGENT_REASONING_EFFORT", "").strip()
 MAX_STEPS = int(os.getenv("AGENT_MAX_STEPS", "10"))
 SYSTEM_PROMPT = os.getenv(
     "AGENT_SYSTEM_PROMPT",
@@ -55,8 +55,27 @@ def _root_cause(exc: BaseException) -> BaseException:
     return exc
 
 
-def _has_anthropic_credentials() -> bool:
-    return bool(os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_AUTH_TOKEN"))
+def _has_openai_credentials() -> bool:
+    return bool(os.getenv("OPENAI_API_KEY"))
+
+
+def _to_openai_tool(tool) -> dict:
+    """Describe an MCP tool as an OpenAI Responses API function tool."""
+    return {
+        "type": "function",
+        "name": tool.name,
+        "description": tool.description or "",
+        "parameters": tool.input_schema or {"type": "object", "properties": {}},
+        # MCP schemas have optional arguments with defaults, which strict mode does not allow.
+        "strict": False,
+    }
+
+
+def _tool_output(result) -> str:
+    """Flatten an MCP tool result into the text the model reads."""
+    texts = [c.text for c in result.content if getattr(c, "type", None) == "text"]
+    text = "\n".join(texts) if texts else json.dumps(result.model_dump(mode="json", by_alias=True, exclude_none=True))
+    return f"ERROR: {text}" if result.is_error else text
 
 
 class CallRequest(BaseModel):
@@ -70,7 +89,13 @@ class AskRequest(BaseModel):
 
 @app.get("/healthz")
 async def healthz() -> dict:
-    return {"status": "ok", "mcp_url": MCP_URL, "model": MODEL, "llm_configured": _has_anthropic_credentials()}
+    return {
+        "status": "ok",
+        "mcp_url": MCP_URL,
+        "provider": "openai",
+        "model": MODEL,
+        "llm_configured": _has_openai_credentials(),
+    }
 
 
 @app.get("/tools")
@@ -101,54 +126,70 @@ async def call_tool(req: CallRequest) -> dict:
 
 @app.post("/ask")
 async def ask(req: AskRequest) -> dict:
-    if not _has_anthropic_credentials():
+    if not _has_openai_credentials():
         raise HTTPException(
             status_code=503,
-            detail="No Anthropic credentials: set ANTHROPIC_API_KEY (see agent/k8s/10-agent.yaml). /tools and /call work without it.",
+            detail="No OpenAI credentials: set OPENAI_API_KEY (see agent/k8s/10-agent.yaml). /tools and /call work without it.",
         )
 
-    client = anthropic.AsyncAnthropic()
+    client = openai.AsyncOpenAI()  # reads OPENAI_API_KEY (and OPENAI_BASE_URL, if set)
     trace: list[dict] = []
-    final = None
     try:
         async with mcp_session() as session:
-            mcp_tools = (await session.list_tools()).tools
-            runner = client.beta.messages.tool_runner(
-                model=MODEL,
-                max_tokens=16000,
-                max_iterations=MAX_STEPS,
-                system=SYSTEM_PROMPT,
-                thinking={"type": "adaptive"},
-                output_config={"effort": EFFORT},
-                # On a safety refusal, let the API retry on a suitable fallback model.
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
-                tools=[async_mcp_tool(t, session) for t in mcp_tools],
-                messages=[{"role": "user", "content": req.question}],
-            )
-            async for message in runner:
-                final = message
-                for block in message.content:
-                    if block.type == "tool_use":
-                        log.info("tool_use %s %s", block.name, json.dumps(block.input))
-                        trace.append({"tool": block.name, "input": block.input})
+            tools = [_to_openai_tool(t) for t in (await session.list_tools()).tools]
+            params: dict[str, Any] = {"model": MODEL, "instructions": SYSTEM_PROMPT, "tools": tools}
+            if REASONING_EFFORT:
+                params["reasoning"] = {"effort": REASONING_EFFORT}
+
+            response = await client.responses.create(input=req.question, **params)
+            steps = 0
+            while calls := [item for item in response.output if item.type == "function_call"]:
+                if steps >= MAX_STEPS:
+                    log.warning("stopping after %d tool rounds (AGENT_MAX_STEPS)", MAX_STEPS)
+                    return {"answer": response.output_text or None, "stop_reason": "max_steps",
+                            "model": response.model, "tool_calls": trace}
+                steps += 1
+
+                outputs = []
+                for call in calls:
+                    try:
+                        args = json.loads(call.arguments or "{}")
+                    except json.JSONDecodeError:
+                        args, output = None, "ERROR: the arguments were not valid JSON"
+                    else:
+                        log.info("function_call %s %s", call.name, json.dumps(args))
+                        output = _tool_output(await session.call_tool(call.name, args))
+                    trace.append({"tool": call.name, "input": args})
+                    outputs.append({"type": "function_call_output", "call_id": call.call_id, "output": output})
+
+                # previous_response_id carries the conversation; instructions and tools must be re-sent.
+                response = await client.responses.create(
+                    input=outputs, previous_response_id=response.id, **params
+                )
     except Exception as wrapped:
         exc = _root_cause(wrapped)
-        if isinstance(exc, anthropic.AuthenticationError):
-            raise HTTPException(status_code=401, detail=f"Anthropic auth failed: {exc.message}") from wrapped
-        if isinstance(exc, anthropic.RateLimitError):
-            raise HTTPException(status_code=429, detail=f"Anthropic rate limit: {exc.message}") from wrapped
-        if isinstance(exc, anthropic.APIStatusError):
-            raise HTTPException(status_code=502, detail=f"Anthropic API error {exc.status_code}: {exc.message}") from wrapped
-        if isinstance(exc, anthropic.APIConnectionError):
-            raise HTTPException(status_code=502, detail=f"Could not reach Anthropic API: {exc!r}") from wrapped
+        if isinstance(exc, openai.AuthenticationError):
+            raise HTTPException(status_code=401, detail=f"OpenAI auth failed: {exc.message}") from wrapped
+        if isinstance(exc, openai.RateLimitError):
+            raise HTTPException(status_code=429, detail=f"OpenAI rate limit: {exc.message}") from wrapped
+        if isinstance(exc, openai.NotFoundError):
+            raise HTTPException(status_code=502, detail=f"OpenAI model {MODEL!r} not found or not available to this key: {exc.message}") from wrapped
+        if isinstance(exc, openai.APIStatusError):
+            raise HTTPException(status_code=502, detail=f"OpenAI API error {exc.status_code}: {exc.message}") from wrapped
+        if isinstance(exc, openai.APIConnectionError):
+            raise HTTPException(status_code=502, detail=f"Could not reach OpenAI API: {exc!r}") from wrapped
         log.exception("ask failed")
         raise HTTPException(status_code=502, detail=f"Agent run failed: {exc!r}") from wrapped
 
-    if final is None:
-        raise HTTPException(status_code=502, detail="Model returned no message")
-    if final.stop_reason == "refusal":
-        return {"answer": None, "stop_reason": "refusal", "tool_calls": trace}
+    refused = any(
+        content.type == "refusal"
+        for item in response.output if item.type == "message"
+        for content in item.content
+    )
+    if refused:
+        return {"answer": None, "stop_reason": "refusal", "model": response.model, "tool_calls": trace}
 
-    answer = "".join(b.text for b in final.content if b.type == "text")
-    return {"answer": answer, "stop_reason": final.stop_reason, "model": final.model, "tool_calls": trace}
+    stop_reason = response.status
+    if response.status == "incomplete" and response.incomplete_details:
+        stop_reason = f"incomplete: {response.incomplete_details.reason}"
+    return {"answer": response.output_text, "stop_reason": stop_reason, "model": response.model, "tool_calls": trace}

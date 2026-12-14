@@ -2,8 +2,8 @@
 # MCP_URL points at agentgateway, never at the mcp-tool Service, so every tool call
 # goes agent -> agentgateway -> mcp-tool.
 #
-# The Anthropic key comes from a Secret you create yourself (see README):
-#   kubectl -n agent create secret generic anthropic-api-key --from-literal=ANTHROPIC_API_KEY=...
+# The OpenAI key comes from a Secret you create yourself (see README):
+#   kubectl -n agent create secret generic openai-api-key --from-literal=OPENAI_API_KEY=...
 # It is optional: without it /tools and /call still work; only /ask needs it.
 apiVersion: apps/v1
 kind: Deployment
@@ -24,7 +24,7 @@ spec:
     spec:
       containers:
         - name: agent
-          image: agent:0.1.0
+          image: agent:0.2.0
           imagePullPolicy: Never   # local image built on every minikube node (`image build --all`); never pull from a registry
           ports:
             - name: http
@@ -32,15 +32,16 @@ spec:
           env:
             - name: MCP_URL
               value: http://agentgateway-proxy.agentgateway-system.svc.cluster.local/mcp
-            - name: ANTHROPIC_MODEL
-              value: claude-opus-5-5
-            - name: AGENT_EFFORT
-              value: medium
-            - name: ANTHROPIC_API_KEY
+            - name: OPENAI_MODEL
+              value: gpt-6-luna
+            # Optional, for reasoning models only: low / medium / high
+            # - name: AGENT_REASONING_EFFORT
+            #   value: medium
+            - name: OPENAI_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: anthropic-api-key
-                  key: ANTHROPIC_API_KEY
+                  name: openai-api-key
+                  key: OPENAI_API_KEY
                   optional: true
           readinessProbe:
             httpGet:

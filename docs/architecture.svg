@@ -13,9 +13,9 @@
 <rect width="1290" height="1060" rx="16" fill="#ffffff"/>
 <text x="32" y="50" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#1e293b" text-anchor="start" >agentgateway demo on minikube</text>
 <text x="32" y="76" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#64748b" text-anchor="start" >The agent reaches its tools only through agentgateway. Each coloured box is a namespace, installed separately from its own folder.</text>
-<rect x="480" y="104" width="230" height="64" rx="10" fill="#f7f1ea" stroke="#c49a6c" stroke-width="1.5"/>
-<text x="595" y="131" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#9a6a36" text-anchor="middle" >Anthropic API (Claude)</text>
-<text x="595" y="152" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="middle" >api.anthropic.com · outside the cluster</text>
+<rect x="480" y="104" width="230" height="64" rx="10" fill="#f1f3f5" stroke="#6b7280" stroke-width="1.5"/>
+<text x="595" y="131" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#374151" text-anchor="middle" >OpenAI API (gpt-6-luna)</text>
+<text x="595" y="152" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="middle" >api.openai.com · outside the cluster</text>
 <rect x="30" y="330" width="150" height="80" rx="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
 <text x="105" y="364" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#475569" text-anchor="middle" >Browser</text>
 <text x="105" y="385" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="middle" >you</text>
@@ -53,7 +53,7 @@
 <text x="506" y="543" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >agent · :8080</text>
 <rect x="494" y="560" width="202" height="40" rx="8" fill="#ffffff" stroke="#9a82ec" stroke-width="1"/>
 <text x="506" y="576" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#6a4fd0" text-anchor="start" letter-spacing="0.8">SECRET</text>
-<text x="506" y="593" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >anthropic-api-key (optional)</text>
+<text x="506" y="593" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >openai-api-key (optional)</text>
 <rect x="494" y="610" width="202" height="40" rx="8" fill="#ffffff" stroke="#9a82ec" stroke-width="1"/>
 <text x="506" y="626" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#6a4fd0" text-anchor="start" letter-spacing="0.8">ENV</text>
 <text x="506" y="643" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#1e293b" text-anchor="start" >MCP_URL → gateway /mcp</text>
@@ -113,13 +113,13 @@
 <circle cx="46" cy="865" r="11" fill="#1e293b"/><text x="46" y="869.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle" >2</text>
 <text x="68" y="870" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#1e293b" text-anchor="start" >The UI forwards it to the agent Service (POST /ask on agent.agent:8080).</text>
 <circle cx="46" cy="895" r="11" fill="#1e293b"/><text x="46" y="899.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle" >3</text>
-<text x="68" y="900" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#1e293b" text-anchor="start" >The agent sends the question plus the tool list to Claude, which decides which tools to call.</text>
+<text x="68" y="900" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#1e293b" text-anchor="start" >The agent sends the question plus the tool list to the OpenAI model (gpt-6-luna), which decides which tools to call.</text>
 <circle cx="46" cy="925" r="11" fill="#1e293b"/><text x="46" y="929.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle" >4</text>
 <text x="68" y="930" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#1e293b" text-anchor="start" >For each tool call the agent sends an MCP tools/call to agentgateway at /mcp, never to the tool directly.</text>
 <circle cx="46" cy="955" r="11" fill="#1e293b"/><text x="46" y="959.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle" >5</text>
 <text x="68" y="960" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#1e293b" text-anchor="start" >agentgateway matches the HTTPRoute, picks the target from the AgentgatewayBackend, and forwards to mcp-tool:8000/mcp.</text>
 <circle cx="46" cy="985" r="11" fill="#1e293b"/><text x="46" y="989.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle" >6</text>
-<text x="68" y="990" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#1e293b" text-anchor="start" >Results return the same way. Steps 3 to 5 repeat until Claude answers; the UI shows the answer and every tool call.</text>
+<text x="68" y="990" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#1e293b" text-anchor="start" >Results return the same way. Steps 3 to 5 repeat until the model answers; the UI shows the answer and every tool call.</text>
 <line x1="32" y1="1026" x2="82" y2="1026" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
 <text x="92" y="1030" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#64748b" text-anchor="start" >request (responses return the same way)</text>
 <line x1="372" y1="1026" x2="422" y2="1026" stroke="#64748b" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#arrow-dash)"/>

@@ -2,11 +2,11 @@
 
 A small test bed for [agentgateway](https://agentgateway.dev) on minikube. A web UI talks to an agent, and the agent reaches its MCP tools **only** through agentgateway. Each component lives in its own folder, with its own Dockerfile, manifests and namespace, so you can install, update or remove it on its own.
 
-![Architecture: browser, agent-ui, agent, agentgateway and mcp-tool namespaces inside minikube, with the Anthropic API outside](docs/architecture.svg)
+![Architecture: browser, agent-ui, agent, agentgateway and mcp-tool namespaces inside minikube, with the OpenAI API outside](docs/architecture.svg)
 
 ## What happens when you click Ask
 
-![Sequence: the UI calls the agent, the agent lists tools and calls them through agentgateway, and loops with Claude until it has an answer](docs/request-flow.svg)
+![Sequence: the UI calls the agent, the agent lists tools and calls them through agentgateway, and loops with the OpenAI model until it has an answer](docs/request-flow.svg)
 
 The agent never knows where the tool runs: it only knows the gateway's address (`MCP_URL`). agentgateway decides where `/mcp` traffic goes, using the `HTTPRoute` and `AgentgatewayBackend` that ship with the tool.
 
@@ -15,7 +15,7 @@ The agent never knows where the tool runs: it only knows the gateway's address (
 | Folder | What it is | Image | Namespace |
 |---|---|---|---|
 | [mcp-tool/](mcp-tool/) | MCP server with `get_weather` (demo data), `calculate`, `get_current_time`. Its [k8s/](mcp-tool/k8s/) folder also registers it with the gateway. | `mcp-tool:0.1.0` | `mcp-tool` |
-| [agent/](agent/) | FastAPI agent: `/ask` (Claude + tools), `/tools` and `/call` (no LLM) | `agent:0.1.0` | `agent` |
+| [agent/](agent/) | FastAPI agent: `/ask` (OpenAI `gpt-6-luna` + tools), `/tools` and `/call` (no LLM) | `agent:0.2.0` | `agent` |
 | [ui/](ui/) | Web page plus a small proxy to the agent | `agent-ui:0.1.0` | `agent-ui` |
 | [agentgateway/](agentgateway/) | The shared `Gateway`, only needed if your cluster doesn't have one | n/a | `agentgateway-system` |
 | [docs/](docs/) | The diagrams above | n/a | n/a |
@@ -60,16 +60,16 @@ minikube -p llm-gateway image build --all -t mcp-tool:0.1.0 ./mcp-tool
 kubectl apply -f mcp-tool/k8s/
 ```
 
-For the agent (including the Anthropic API key) and the UI, follow the step-by-step sections below:
+For the agent (including the OpenAI API key) and the UI, follow the step-by-step sections below:
 
 - [Deploying the agent](#deploying-the-agent-step-by-step)
 - [Deploying the UI](#deploying-the-ui-step-by-step)
 
 ## Deploying the agent (step by step)
 
-The agent is a separate component (folder [agent/](agent/), namespace `agent`, image `agent:0.1.0`). It can be installed before or after the other components. It sends all MCP traffic to agentgateway (`MCP_URL` in [agent/k8s/10-agent.yaml](agent/k8s/10-agent.yaml)) and calls the Anthropic API for `/ask`.
+The agent is a separate component (folder [agent/](agent/), namespace `agent`, image `agent:0.2.0`). It can be installed before or after the other components. It sends all MCP traffic to agentgateway (`MCP_URL` in [agent/k8s/10-agent.yaml](agent/k8s/10-agent.yaml)) and calls the OpenAI Responses API for `/ask`, with model `gpt-6-luna` by default (`OPENAI_MODEL`).
 
-> **Environment:** written for minikube profile **`llm-gateway`** (minikube v1.37.0, 3 nodes, Docker driver, Kubernetes v1.34.0). Pods in this cluster can reach `api.anthropic.com`, which `/ask` needs.
+> **Environment:** written for minikube profile **`llm-gateway`** (minikube v1.37.0, 3 nodes, Docker driver, Kubernetes v1.34.0). Pods in this cluster can reach `api.openai.com`, which `/ask` needs.
 
 ### Before you start
 
@@ -89,17 +89,17 @@ Run everything from the repository root:
 cd C:\SourceCodes\llm_gateway
 ```
 
-You also need an Anthropic API key for "Ask the agent". Create one in the [Claude Console](https://console.anthropic.com/settings/keys). Everything else (`/healthz`, `/tools`, `/call`) works without a key.
+You also need an OpenAI API key for "Ask the agent", from an account with access to `gpt-6-luna`. Create one at [platform.openai.com/api-keys](https://platform.openai.com/api-keys). Everything else (`/healthz`, `/tools`, `/call`) works without a key.
 
 ### Step 1: Build the image on every node
 
 ```powershell
-minikube -p llm-gateway image build --all -t agent:0.1.0 ./agent
+minikube -p llm-gateway image build --all -t agent:0.2.0 ./agent
 ```
 
 ### Step 2: Check every node has the image
 
-Each of the three lines should end with `agent:0.1.0`:
+Each of the three lines should end with `agent:0.2.0`:
 
 ```powershell
 foreach ($n in "llm-gateway","llm-gateway-m02","llm-gateway-m03") { "$n : " + (minikube -p llm-gateway ssh -n $n -- docker images agent --format '{{.Repository}}:{{.Tag}}') }
@@ -113,18 +113,18 @@ This creates the `agent` namespace, Deployment and ClusterIP Service from [agent
 kubectl apply -f agent/k8s/
 ```
 
-### Step 4: Add your Anthropic API key
+### Step 4: Add your OpenAI API key
 
-The key goes in a Secret named `anthropic-api-key` in the `agent` namespace. The Deployment reads it as `ANTHROPIC_API_KEY`. First load the key into your terminal session. `Read-Host` keeps it out of your command history; paste the key when prompted:
+The key goes in a Secret named `openai-api-key` in the `agent` namespace. The Deployment reads it as `OPENAI_API_KEY`. First load the key into your terminal session. `Read-Host` keeps it out of your command history; paste the key when prompted:
 
 ```powershell
-$env:ANTHROPIC_API_KEY = Read-Host "Anthropic API key"
+$env:OPENAI_API_KEY = Read-Host "OpenAI API key"
 ```
 
 Create the Secret. The same command also replaces an existing key:
 
 ```powershell
-kubectl -n agent create secret generic anthropic-api-key --from-literal=ANTHROPIC_API_KEY=$env:ANTHROPIC_API_KEY --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n agent create secret generic openai-api-key --from-literal=OPENAI_API_KEY=$env:OPENAI_API_KEY --dry-run=client -o yaml | kubectl apply -f -
 ```
 
 Restart the agent so it picks the key up (a running pod only reads Secrets when it starts):
@@ -160,7 +160,7 @@ kubectl -n agent exec deploy/agent -- python -c "import urllib.request as u; pri
 This prints the agent's settings, for example:
 
 ```json
-{"status":"ok","mcp_url":"http://agentgateway-proxy.agentgateway-system.svc.cluster.local/mcp","model":"claude-opus-5-5","llm_configured":true}
+{"status":"ok","mcp_url":"http://agentgateway-proxy.agentgateway-system.svc.cluster.local/mcp","provider":"openai","model":"gpt-6-luna","llm_configured":true}
 ```
 
 `llm_configured` is `true` once step 4 is done. It only checks that a key is present, not that it's valid.
@@ -181,7 +181,7 @@ It prints the same JSON as step 7. In the browser, the **agent** pill turns gree
 |---|---|---|
 | `/healthz` | works | works |
 | `/tools`, `/call` (UI's "Tools via agentgateway") | 502: `agentgateway-proxy` doesn't exist yet | works |
-| `/ask` (UI's "Ask the agent") | 502: it lists tools through the gateway before calling Claude | works, with a valid key |
+| `/ask` (UI's "Ask the agent") | 502: it lists tools through the gateway before calling the model | works, with a valid key |
 
 ### Agent troubleshooting
 
@@ -190,8 +190,9 @@ It prints the same JSON as step 7. In the browser, the **agent** pill turns gree
 | `ErrImageNeverPull` | The image isn't on the pod's node. Repeat steps 1–2, then `kubectl -n agent rollout restart deploy/agent`. |
 | `CrashLoopBackOff` | Read the error: `kubectl -n agent logs deploy/agent` |
 | `llm_configured` is still `false` after step 4 | The pod started before the Secret existed. Run the `rollout restart` in step 4 again. |
-| `/ask` returns 401 "Anthropic auth failed" | The key is wrong or revoked. Redo step 4 with a valid key. |
-| `/ask` returns 502 "Could not reach Anthropic API" | The cluster has no outbound internet access (or needs a proxy) |
+| `/ask` returns 401 "OpenAI auth failed" | The key is wrong or revoked. Redo step 4 with a valid key. |
+| `/ask` returns 502 "OpenAI model 'gpt-6-luna' not found or not available to this key" | The model name is wrong, or your OpenAI account has no access to it. Check `OPENAI_MODEL` in [agent/k8s/10-agent.yaml](agent/k8s/10-agent.yaml). |
+| `/ask` returns 502 "Could not reach OpenAI API" | The cluster has no outbound internet access (or needs a proxy) |
 | `/tools` returns 502 "Name or service not known" | agentgateway isn't installed: [Quick start step 1](#1-install-agentgateway-once) |
 | `/tools` returns 502, but agentgateway is installed | The gateway has no route to the tool. See the gateway rows in [Troubleshooting](#troubleshooting). |
 
@@ -200,11 +201,11 @@ It prints the same JSON as step 7. In the browser, the **agent** pill turns gree
 After changing agent code, build a new tag on every node and point the Deployment at it:
 
 ```powershell
-minikube -p llm-gateway image build --all -t agent:0.1.1 ./agent
+minikube -p llm-gateway image build --all -t agent:0.2.1 ./agent
 ```
 
 ```powershell
-kubectl -n agent set image deploy/agent agent=agent:0.1.1
+kubectl -n agent set image deploy/agent agent=agent:0.2.1
 ```
 
 Also update the tag in [agent/k8s/10-agent.yaml](agent/k8s/10-agent.yaml). Removing the agent also deletes its namespace, **including the API key Secret** (redo step 4 after reinstalling):
@@ -336,7 +337,7 @@ kubectl delete -f ui/k8s/
 ## Using the UI
 
 - **Status pills** (top right): whether the agent is up, whether it has an API key, and how many tools it sees **through the gateway**.
-- **Ask the agent:** Claude answers, and the page lists every tool call it made through agentgateway.
+- **Ask the agent:** the OpenAI model answers, and the page lists every tool call it made through agentgateway.
 - **Tools via agentgateway:** calls one tool directly through the gateway, with no LLM. It works without an API key, so it's the quickest gateway check.
 
 To watch requests pass through the gateway while you click:
@@ -369,11 +370,11 @@ kubectl delete -f ui/k8s/
 | Component | Variable | Default | Purpose |
 |---|---|---|---|
 | agent | `MCP_URL` | `http://agentgateway-proxy.agentgateway-system.svc.cluster.local/mcp` | Where MCP traffic goes. Keep it pointed at the gateway. |
-| agent | `ANTHROPIC_API_KEY` | Secret `anthropic-api-key` | Needed only for `/ask` |
-| agent | `ANTHROPIC_MODEL` | `claude-opus-5-5` | Model used by `/ask` |
-| agent | `AGENT_EFFORT` | `medium` | How hard the model thinks: `low` … `max` |
+| agent | `OPENAI_API_KEY` | Secret `openai-api-key` | Needed only for `/ask` |
+| agent | `OPENAI_MODEL` | `gpt-6-luna` | Model used by `/ask` |
+| agent | `AGENT_REASONING_EFFORT` | unset | Optional, reasoning models only: `low` / `medium` / `high` |
 | agent | `AGENT_MAX_STEPS` | `10` | Cap on model ↔ tool rounds per question |
-| agent | `ANTHROPIC_BASE_URL` | unset | Optional: route LLM traffic through agentgateway too, once you add an Anthropic route |
+| agent | `OPENAI_BASE_URL` | unset | Optional: route LLM traffic through agentgateway too, once you add an OpenAI route |
 | ui | `AGENT_URL` | `http://agent.agent.svc.cluster.local:8080` | Agent Service the UI calls |
 | ui | `AGENT_TIMEOUT_SECONDS` | `300` | How long the UI waits for an answer |
 
