@@ -60,29 +60,158 @@ minikube -p llm-gateway image build --all -t mcp-tool:0.1.0 ./mcp-tool
 kubectl apply -f mcp-tool/k8s/
 ```
 
+For the agent (including the Anthropic API key) and the UI, follow the step-by-step sections below:
+
+- [Deploying the agent](#deploying-the-agent-step-by-step)
+- [Deploying the UI](#deploying-the-ui-step-by-step)
+
+## Deploying the agent (step by step)
+
+The agent is a separate component (folder [agent/](agent/), namespace `agent`, image `agent:0.1.0`). It can be installed before or after the other components. It sends all MCP traffic to agentgateway (`MCP_URL` in [agent/k8s/10-agent.yaml](agent/k8s/10-agent.yaml)) and calls the Anthropic API for `/ask`.
+
+> **Environment:** written for minikube profile **`llm-gateway`** (minikube v1.37.0, 3 nodes, Docker driver, Kubernetes v1.34.0). Pods in this cluster can reach `api.anthropic.com`, which `/ask` needs.
+
+### Before you start
+
+The cluster must be running, and kubectl must point at it:
+
+```powershell
+minikube -p llm-gateway status
+```
+
+```powershell
+kubectl config use-context llm-gateway
+```
+
+Run everything from the repository root:
+
+```powershell
+cd C:\SourceCodes\llm_gateway
+```
+
+You also need an Anthropic API key for "Ask the agent". Create one in the [Claude Console](https://console.anthropic.com/settings/keys). Everything else (`/healthz`, `/tools`, `/call`) works without a key.
+
+### Step 1: Build the image on every node
+
 ```powershell
 minikube -p llm-gateway image build --all -t agent:0.1.0 ./agent
 ```
+
+### Step 2: Check every node has the image
+
+Each of the three lines should end with `agent:0.1.0`:
+
+```powershell
+foreach ($n in "llm-gateway","llm-gateway-m02","llm-gateway-m03") { "$n : " + (minikube -p llm-gateway ssh -n $n -- docker images agent --format '{{.Repository}}:{{.Tag}}') }
+```
+
+### Step 3: Deploy
+
+This creates the `agent` namespace, Deployment and ClusterIP Service from [agent/k8s/](agent/k8s/):
 
 ```powershell
 kubectl apply -f agent/k8s/
 ```
 
-For the UI, follow [Deploying the UI](#deploying-the-ui-step-by-step) below.
+### Step 4: Add your Anthropic API key
 
-### 3. Add your Anthropic API key (only for "Ask the agent")
+The key goes in a Secret named `anthropic-api-key` in the `agent` namespace. The Deployment reads it as `ANTHROPIC_API_KEY`. First load the key into your terminal session. `Read-Host` keeps it out of your command history; paste the key when prompted:
 
 ```powershell
-kubectl -n agent create secret generic anthropic-api-key --from-literal=ANTHROPIC_API_KEY=$env:ANTHROPIC_API_KEY
+$env:ANTHROPIC_API_KEY = Read-Host "Anthropic API key"
 ```
+
+Create the Secret. The same command also replaces an existing key:
+
+```powershell
+kubectl -n agent create secret generic anthropic-api-key --from-literal=ANTHROPIC_API_KEY=$env:ANTHROPIC_API_KEY --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Restart the agent so it picks the key up (a running pod only reads Secrets when it starts):
 
 ```powershell
 kubectl -n agent rollout restart deploy/agent
 ```
 
-### 4. Deploy and open the UI
+Skip this step if you only want to test tools through the gateway. The agent runs without a key, and `/ask` explains that the key is missing.
 
-See [Deploying the UI](#deploying-the-ui-step-by-step).
+### Step 5: Wait for the rollout
+
+```powershell
+kubectl -n agent rollout status deploy/agent
+```
+
+It should end with `deployment "agent" successfully rolled out`.
+
+### Step 6: Check the pod and Service
+
+```powershell
+kubectl -n agent get pods,svc -o wide
+```
+
+Expect the pod to be `1/1 Running` (on any of the three nodes), and the `agent` Service to be `ClusterIP` on port `8080`.
+
+### Step 7: Check the agent from inside its pod
+
+```powershell
+kubectl -n agent exec deploy/agent -- python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8080/healthz').read())"
+```
+
+This prints the agent's settings, for example:
+
+```json
+{"status":"ok","mcp_url":"http://agentgateway-proxy.agentgateway-system.svc.cluster.local/mcp","model":"claude-opus-5-5","llm_configured":true}
+```
+
+`llm_configured` is `true` once step 4 is done. It only checks that a key is present, not that it's valid.
+
+### Step 8: Check the UI can reach the agent
+
+If the UI is installed, this calls the agent through the UI's proxy:
+
+```powershell
+kubectl -n agent-ui exec deploy/agent-ui -- python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8080/api/healthz').read())"
+```
+
+It prints the same JSON as step 7. In the browser, the **agent** pill turns green and the **LLM** pill shows the model.
+
+### What works at this stage
+
+| Endpoint | Agent only | + agentgateway and mcp-tool |
+|---|---|---|
+| `/healthz` | works | works |
+| `/tools`, `/call` (UI's "Tools via agentgateway") | 502: `agentgateway-proxy` doesn't exist yet | works |
+| `/ask` (UI's "Ask the agent") | 502: it lists tools through the gateway before calling Claude | works, with a valid key |
+
+### Agent troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `ErrImageNeverPull` | The image isn't on the pod's node. Repeat steps 1–2, then `kubectl -n agent rollout restart deploy/agent`. |
+| `CrashLoopBackOff` | Read the error: `kubectl -n agent logs deploy/agent` |
+| `llm_configured` is still `false` after step 4 | The pod started before the Secret existed. Run the `rollout restart` in step 4 again. |
+| `/ask` returns 401 "Anthropic auth failed" | The key is wrong or revoked. Redo step 4 with a valid key. |
+| `/ask` returns 502 "Could not reach Anthropic API" | The cluster has no outbound internet access (or needs a proxy) |
+| `/tools` returns 502 "Name or service not known" | agentgateway isn't installed: [Quick start step 1](#1-install-agentgateway-once) |
+| `/tools` returns 502, but agentgateway is installed | The gateway has no route to the tool. See the gateway rows in [Troubleshooting](#troubleshooting). |
+
+### Updating or removing the agent
+
+After changing agent code, build a new tag on every node and point the Deployment at it:
+
+```powershell
+minikube -p llm-gateway image build --all -t agent:0.1.1 ./agent
+```
+
+```powershell
+kubectl -n agent set image deploy/agent agent=agent:0.1.1
+```
+
+Also update the tag in [agent/k8s/10-agent.yaml](agent/k8s/10-agent.yaml). Removing the agent also deletes its namespace, **including the API key Secret** (redo step 4 after reinstalling):
+
+```powershell
+kubectl delete -f agent/k8s/
+```
 
 ## Deploying the UI (step by step)
 
